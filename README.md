@@ -39,11 +39,11 @@ The tutorial videos are left out, as they do not fit in the free space the build
 
 ## Credits
 
-Training Mode is by UnclePunch (Vin Bertinelli), with commits by Riley Durant and Jas Laferriere (Fizzi). The `tm_replay` tool that writes recordings from Slippi replays is by [Alexander Harrison](https://github.com/AlexanderHarrison/tm_replay).
+Training Mode is by [UnclePunch](https://github.com/UnclePunch), with commits by the people named in its history. The `tm_replay` tool that writes recordings from Slippi replays is [AlexanderHarrison/tm_replay](https://github.com/AlexanderHarrison/tm_replay).
 
 ## License
 
-The original states no license, and none is claimed for it here; ask UnclePunch about his code.
+The original states no license, and none is claimed for it here; ask UnclePunch about the original's code.
 
 License of this fork's additions: TO BE DECIDED
 
