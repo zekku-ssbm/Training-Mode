@@ -516,16 +516,17 @@ void Routine_OldEnd()
     return;
 }
 
-// Two bars at the bottom of the screen: how long D-Pad Up or Down is held, and how much of the lead is left. (Lines as
+// Two bars at the foot of the name box: how long D-Pad Up or Down is held, and how much of the lead is left. (Lines as
 // wide as a bar: what the display code draws)
-#define ROUTINE_BAR_X 7.0
-#define ROUTINE_BAR_Y -14.5
+#define ROUTINE_BAR_LEFT -22.0
+#define ROUTINE_BAR_WIDTH 18.2
+#define ROUTINE_BAR_Y 11.7
 #define ROUTINE_BAR_FROM 10 // frames held before it shows
-void Routine_BarLine(float from, float to, int width, int color)
+void Routine_BarLine(float part, float z, int width, int color)
 {
     PRIM *gx = PRIM_NEW(2, 0x001F1306, (width << 8) | 0x55);
-    PRIM_DRAW(gx, from, ROUTINE_BAR_Y, 0, color);
-    PRIM_DRAW(gx, to, ROUTINE_BAR_Y, 0, color);
+    PRIM_DRAW(gx, ROUTINE_BAR_LEFT, ROUTINE_BAR_Y, z, color);
+    PRIM_DRAW(gx, ROUTINE_BAR_LEFT + (ROUTINE_BAR_WIDTH * part), ROUTINE_BAR_Y, z, color);
     PRIM_CLOSE();
     return;
 }
@@ -548,8 +549,8 @@ void Routine_BarGX(GOBJ *gobj, int pass)
     }
     else
         return;
-    Routine_BarLine(-ROUTINE_BAR_X, ROUTINE_BAR_X, 0x48, 0x000000b0);
-    Routine_BarLine(-ROUTINE_BAR_X, -ROUTINE_BAR_X + (2 * ROUTINE_BAR_X * part), 0x30, color);
+    Routine_BarLine(1, 0.1, 0x40, 0x000000ff);
+    Routine_BarLine(part, 0.2, 0x28, color);
     return;
 }
 
