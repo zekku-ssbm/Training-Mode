@@ -1304,6 +1304,7 @@ static EventVars stc_event_vars = {
     .Tip_Destroy = Tip_Destroy,
     .savestate = 0,
     .Drill_Count = Routine_Count,
+    .Drill_Try = Routine_Try,
 };
 static Savestate *stc_savestate;
 static EventDesc *static_eventInfo;
@@ -1588,6 +1589,7 @@ void EventUpdate()
     return;
 }
 
+#include "routine_runs.c"
 #include "routine.c"
 #include "routine_css.c"
 
@@ -1663,6 +1665,7 @@ void OnSceneChange()
 {
     // Hook exists at 801a4c94
 
+    Runs_Finish();
     TM_CreateWatermark();
 
 #if TM_DEBUG == 2

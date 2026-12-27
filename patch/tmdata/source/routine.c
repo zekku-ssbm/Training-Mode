@@ -12,7 +12,6 @@
 // the event mode's scenes, as the Add SSS To Event Match Scene List code leaves them
 static MinorScene **stc_event_scenes = 0x803DB010;
 static u8 *stc_minor_next = 0x80479D35;
-static u8 *stc_scene_major = 0x80479D30;
 static void (*stc_match_decide)(MinorScene *minor);
 
 static int routine_held; // the D-Pad button held
@@ -34,17 +33,17 @@ static u16 routine_old_best;
 static u8 routine_left; // the pause menu was up on the match's last frame
 static u8 routine_gone; // the match ends for another step
 void Routine_OldEnd();
+void Routine_BarGX(GOBJ *gobj, int pass);
 void Routine_Decide(MinorScene *minor)
 {
     (*stc_event_scenes)[1].minor_decide = stc_match_decide;
-    if (routine_left == 1)
+    if ((routine_left == 0) && (routine_gone == 0))
+        Routine_OldEnd();
+    Runs_Finish();
+    if ((routine_left == 1) || (stc_event_vars.routine.is_on == 0))
         stc_match_decide(minor);
     else
-    {
-        if (routine_gone == 0)
-            Routine_OldEnd();
         *stc_minor_next = 0 + 1;
-    }
     return;
 }
 
@@ -55,24 +54,25 @@ typedef struct RoutineDisplay
     char *name;
     int bit;
     char *says;
+    int kind; // RUNS_KIND
 } RoutineDisplay;
 static RoutineDisplay routine_displays[] = {
     {"Wavedash Info", 0, 0},
     {"L-Cancel", 1, 0},
     {"Missed Tech", 2, 0},
-    {"Act OoS Frame", 3, "Act OoShield\nFrame"},
+    {"Act OoS Frame", 3, "Act OoShield\nFrame", RUNS_REVERSAL},
     {"Dashback", 5, 0},
     {"Shield Drop", 6, 0},
     {"Powershield Frame", 9, 0},
     {"SDI Inputs", 10, 0},
-    {"Act OoLag", 16, "Act OoWait\nFrame"},
+    {"Act OoLag", 16, "Act OoWait\nFrame", RUNS_OOLAG},
     {"Act OoJump", 18, 0},
-    {"Fastfall Timing", 20, "Fastfall\nFrame"},
+    {"Fastfall Timing", 20, "Fastfall\nFrame", RUNS_FASTFALL},
     {"Ledgedash Info", 26, 0},
-    {"Act OoHitstun", 28, "Act OoHitstun\nFrame"},
+    {"Act OoHitstun", 28, "Act OoHitstun\nFrame", RUNS_OOHITSTUN},
 };
+#define ROUTINE_LATE 2 // frames late that are still right in free practice
 static char *routine_says; // what the drill's display says as a try is over
-static u8 routine_says_within; // right within this many frames
 #define ROUTINE_OSDS "OSDs > "
 void Routine_SetDisplay(char *name, char *value)
 {
@@ -86,7 +86,6 @@ void Routine_SetDisplay(char *name, char *value)
         {
             *bits |= (1 << display->bit);
             routine_says = display->says;
-            routine_says_within = (display->bit == 3) ? 2 : 1; // (out of shield: 2, as the reversals are counted)
         }
         else
             *bits &= ~(1 << display->bit);
@@ -97,9 +96,27 @@ void Routine_SetDisplay(char *name, char *value)
 // A display's message, where the drill has one on: a try, right on the first frames
 void Routine_CountMessage(int ply, char *format, int number)
 {
-    if ((stc_event_vars.routine.is_on == 1) && (routine_says != 0) && (ply == 0) &&
-        (strncmp(format, routine_says, strlen(routine_says)) == 0))
-        Routine_Count(number <= routine_says_within);
+    if ((ply != 0) || (*stc_scene_major != 43))
+        return;
+    int is_drill = (stc_event_vars.routine.is_on == 1) && (stc_event_vars.routine.steps[stc_event_vars.routine.step].file == -1);
+    int late = number - 1;
+    int is_good = (late <= (is_drill ? routine_drill.late : ROUTINE_LATE));
+    for (int i = 0; i < sizeof(routine_displays) / sizeof(RoutineDisplay); i++)
+    {
+        RoutineDisplay *display = &routine_displays[i];
+        if ((display->says == 0) || (strncmp(format, display->says, strlen(display->says)) != 0))
+            continue;
+        if (is_drill && (display->says == routine_says))
+            Routine_Tally(is_good);
+        if (display->kind == RUNS_REVERSAL)
+        {
+            // (which move came out)
+            GOBJ *hmn = Fighter_GetGObj(0);
+            Runs_Add(RUNS_REVERSAL, is_good, late, (hmn != 0) ? ((FighterData *)hmn->userdata)->state : -1, 0);
+        }
+        else
+            Runs_Add(display->kind, is_good, number, late, 0);
+    }
     return;
 }
 
@@ -202,8 +219,10 @@ void Routine_MatchStart()
     routine->state = ROUTINEBOX_PLAYING;
     routine->has_line = 0;
     routine_says = 0;
-    if (routine->is_on == 0)
-        return;
+    routine_left = 0;
+    routine_gone = 0;
+    routine_old = ROUTINEOLD_NONE;
+    routine_first = 1;
 
     // the match goes back to the step however it ends, but by the pause menu
     MinorScene *match = &(*stc_event_scenes)[1];
@@ -212,11 +231,12 @@ void Routine_MatchStart()
         stc_match_decide = match->minor_decide;
         match->minor_decide = Routine_Decide;
     }
-    routine_left = 0;
-    routine_gone = 0;
-    routine_old = ROUTINEOLD_NONE;
-    routine_first = 1;
+    routine->lead = 0;
+    if (routine->is_on == 0)
+        return;
     routine_claimed = 0;
+    GOBJ *bar = GObj_Create(0, 7, 0);
+    GObj_AddGXLink(bar, Routine_BarGX, MSG_GXLINK, MSG_GXPRI);
 
     RoutineBox *box = &routine->box;
     if (box->self != box)
@@ -318,7 +338,7 @@ void Routine_OldFrame()
 void Routine_OldEventStart()
 {
     Memcard *memcard = R13_PTR(MEMCARD);
-    if ((*stc_scene_major != 43) || (stc_event_vars.routine.is_on != 2) ||
+    if ((*stc_scene_major != 43) ||
         (GetEventDesc(memcard->TM_EventPage, memcard->EventBackup.event)->eventFile != 0))
         return;
     Routine_MatchStart();
@@ -326,16 +346,19 @@ void Routine_OldEventStart()
     routine_old = Routine_OldKind(event);
     routine_old_was = 0;
     routine_old_open = 0;
-    if (event == &Reversal)
-        Routine_SetDisplay("Act OoS Frame", "On");
-    Routine_SetOptions();
+    if (stc_event_vars.routine.is_on == 1)
+    {
+        if (event == &Reversal)
+            Routine_SetDisplay("Act OoS Frame", "On");
+        Routine_SetOptions();
+    }
     HSD_Update *update = HSD_UPDATE;
     update->onFrame = Routine_OldFrame;
     return;
 }
 
-// A drill's try is over. Any event may call it (event_vars->Drill_Count), in a routine or not
-void Routine_Count(int is_good)
+// The box's count of a try
+void Routine_Tally(int is_good)
 {
     Routine *routine = &stc_event_vars.routine;
     if (routine->is_on == 0)
@@ -344,6 +367,23 @@ void Routine_Count(int is_good)
         routine->box.tries[routine->step]++;
     if (is_good && (routine->box.goods[routine->step] < 0xFFFF))
         routine->box.goods[routine->step]++;
+    return;
+}
+
+// A try is over. Any event may call it (event_vars->Drill_Try), in a routine or not, with numbers of its own for the
+// file of tries
+void Routine_Try(int is_good, int v0, int v1, int v2)
+{
+    Memcard *memcard = R13_PTR(MEMCARD);
+    if (*stc_scene_major != 43)
+        return;
+    Routine_Tally(is_good);
+    Runs_Add(Runs_Kind(GetEventDesc(memcard->TM_EventPage, memcard->EventBackup.event)), is_good, v0, v1, v2);
+    return;
+}
+void Routine_Count(int is_good)
+{
+    Routine_Try(is_good, 0, 0, 0);
     return;
 }
 
@@ -386,7 +426,7 @@ void Routine_OldThink()
         if ((routine_first == 0) && (score > routine_old_was))
         {
             for (int i = routine_old_was; i < score; i++)
-                Routine_Count(1);
+                Routine_Try(1, i + 1, 0, 0);
         }
         else if ((routine_first == 0) && (score == 0) && (routine_old_was > 0))
             Routine_Count(0);
@@ -419,11 +459,14 @@ void Routine_OldThink()
         int is_kill = (cpu_state < ASID_REBIRTH);
         if (routine_old_open && (is_kill || (score == 0)))
         {
-            Routine_Count(is_kill);
+            Routine_Try(is_kill, routine_old_was, 0, 0);
             routine_old_open = 0;
+            routine_old_was = 0;
         }
         else if ((score > 0) && (is_kill == 0) && (cpu_state > ASID_REBIRTHWAIT))
             routine_old_open = 1;
+        if (score > routine_old_was)
+            routine_old_was = score; // (its hits)
         break;
     }
     case (ROUTINEOLD_RUN):
@@ -442,10 +485,47 @@ void Routine_OldEnd()
 {
     if (routine_old == ROUTINEOLD_RUN)
     {
-        Routine_Count((routine_old_was > 0) && (routine_old_was >= routine_old_best));
+        Routine_Try((routine_old_was > 0) && (routine_old_was >= routine_old_best), routine_old_was, routine_old_best, 0);
         if (routine_old_was > routine_old_best)
             routine_old_best = routine_old_was;
     }
+    return;
+}
+
+// Two bars at the bottom of the screen: how long D-Pad Up or Down is held, and how much of the lead is left. (Lines as
+// wide as a bar: what the display code draws)
+#define ROUTINE_BAR_X 7.0
+#define ROUTINE_BAR_Y -14.5
+#define ROUTINE_BAR_FROM 10 // frames held before it shows
+void Routine_BarLine(float from, float to, int width, int color)
+{
+    PRIM *gx = PRIM_NEW(2, 0x001F1306, (width << 8) | 0x55);
+    PRIM_DRAW(gx, from, ROUTINE_BAR_Y, 0, color);
+    PRIM_DRAW(gx, to, ROUTINE_BAR_Y, 0, color);
+    PRIM_CLOSE();
+    return;
+}
+void Routine_BarGX(GOBJ *gobj, int pass)
+{
+    Routine *routine = &stc_event_vars.routine;
+    float part;
+    int color;
+    if ((pass != 2) || (routine->is_on == 0))
+        return;
+    if ((routine_held != 0) && (routine_hold >= ROUTINE_BAR_FROM))
+    {
+        part = (float)routine_hold / ROUTINE_HOLD;
+        color = 0xffd020ff;
+    }
+    else if ((routine->lead > 0) && (routine->lead_all > 0))
+    {
+        part = (float)routine->lead / routine->lead_all;
+        color = 0xffffffff;
+    }
+    else
+        return;
+    Routine_BarLine(-ROUTINE_BAR_X, ROUTINE_BAR_X, 0x48, 0x000000b0);
+    Routine_BarLine(-ROUTINE_BAR_X, -ROUTINE_BAR_X + (2 * ROUTINE_BAR_X * part), 0x30, color);
     return;
 }
 
@@ -479,15 +559,16 @@ void Routine_Update()
 {
     Routine *routine = &stc_event_vars.routine;
     RoutineBox *box = &routine->box;
-
+    int is_menu = (Pause_CheckStatus(1) == 2);
+    if (routine_old != ROUTINEOLD_NONE)
+        Routine_OldThink();
+    if ((routine->is_on == 0) || (routine->state != ROUTINEBOX_LOADING))
+        Runs_Update((routine->is_on == 1) && (is_menu == 0) && (routine->state != ROUTINEBOX_WAITING), is_menu);
     if (routine->is_on == 0)
         return;
 
     // the box
-    int is_menu = (Pause_CheckStatus(1) == 2);
-    routine_left = is_menu;
-    if (routine_old != ROUTINEOLD_NONE)
-        Routine_OldThink();
+    routine_left = is_menu && (routine_gone == 0);
     Routine_FindPlayer(routine);
     box->beat++;
     if (box->taken != box->answer)
@@ -497,9 +578,12 @@ void Routine_Update()
         box->frames[routine->step]++;
     if ((routine_was == ROUTINEBOX_WAITING) && (routine->state == ROUTINEBOX_PLAYING))
         box->tries[routine->step]++;
+    if ((routine_was == ROUTINEBOX_WATCHING) && (routine->state == ROUTINEBOX_PLAYING))
+        box->tries[routine->step]++; // (taken over)
     routine_was = routine->state;
 
-    if (box->ask != box->taken)
+    // (another step reads the card)
+    if ((box->ask != box->taken) && (Runs_IsBusy() == 0))
     {
         int to = box->ask_step;
         box->taken = box->ask;
@@ -553,6 +637,8 @@ void Routine_Update()
         routine_hold = 0;
     routine_held = held;
     if (held == 0)
+        return;
+    if ((routine_hold + 1 == ROUTINE_HOLD) && Runs_IsBusy())
         return;
     if (++routine_hold == ROUTINE_HOLD)
     {

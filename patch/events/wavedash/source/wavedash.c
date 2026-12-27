@@ -420,7 +420,7 @@ void Wavedash_Think(WavedashData *event_data, FighterData *hmn_data)
 
                 // update succession
                 event_data->wd_attempted++;
-                event_vars->Drill_Count(is_finished);
+                event_vars->Drill_Try(mat_anim == event_data->assets->hudmatanim[0], event_data->airdodge_frame, (int)fabs(event_data->wd_angle / M_1DEGREE), (int)hmn_data->attr.jump_startup_time + 1);
                 Text_SetText(event_data->hud.text_succession, 0, "%.2f%", ((float)event_data->wd_succeeded / (float)event_data->wd_attempted) * 100.0);
 
                 // hide tip so bar is unobscured

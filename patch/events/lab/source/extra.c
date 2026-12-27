@@ -11,9 +11,9 @@ typedef struct ExtraHead
     u8 item_num;
     s32 frame; // the replay's frame the save state is on
     u16 items;
-    u16 is_second; // the player's port came after the other's in the game
+    u16 flags; // EXTRA_SECOND and on
     u8 chances[6]; // the CPU's slots', for a random pick; all 0 is as often each
-    u16 x16;
+    u16 lead;      // your own recording plays this many frames before the controller is yours
 } ExtraHead;
 typedef struct ExtraTrack
 {
@@ -86,6 +86,8 @@ static void (*Stage_PlayAnim)(GOBJ *gobj, int joint, int kind, int unk, float fr
 // The game takes the fighters in the order of their ports, and who comes first shows (a fighter who jumps out of the
 // other's way before it is pushed). Here the player is always made first: the other way round where the game had it so
 static void (*GObj_Reorder)(int kind, GOBJ *gobj, int p_link, int p_priority, GOBJ *position) = 0x8039032C;
+#define EXTRA_SECOND 1 // the player's port came after the other's in the game
+#define EXTRA_TURNED 2 // the player turned around since his state began; the next bit: the opponent did
 void Extra_SetOrder(int is_second)
 {
     int last = is_second ? 0 : 1;
@@ -96,6 +98,31 @@ void Extra_SetOrder(int is_second)
             GObj_Reorder(0, gobj, gobj->p_link, gobj->p_priority, 0); // to the end of those with its priority
     }
     return;
+}
+
+// Does the player's own recording play this frame, before the controller is his? Until the lead is over, or his first
+// press in it
+static u8 extra_taken; // the controller is his
+int Extra_IsLead(int frame)
+{
+    ExtraHead *head = extra;
+    if ((head == 0) || (head->lead == 0) || extra_taken || (LabOptions_Record[OPTREC_HMNMODE].option_val != 0))
+        return 0;
+    if (frame > head->lead)
+    {
+        extra_taken = 1;
+        return 0;
+    }
+    return 1;
+}
+int Extra_LeadLeft(int frame)
+{
+    return ((Extra_IsLead(frame) == 0) || (frame < 0)) ? 0 : (((ExtraHead *)extra)->lead - frame);
+}
+int Extra_GetLead()
+{
+    ExtraHead *head = extra;
+    return ((head == 0) || extra_taken) ? 0 : head->lead;
 }
 
 // A CPU slot by the file's chances, -1 when it has none
@@ -139,7 +166,7 @@ void Extra_Load(u8 *data, int size)
     if (size < sizeof(ExtraHead))
         return;
     memcpy(&head, data, sizeof(ExtraHead));
-    Extra_SetOrder((head.magic == EXTRA_MAGIC) && (head.is_second != 0));
+    Extra_SetOrder((head.magic == EXTRA_MAGIC) && (head.flags & EXTRA_SECOND));
     if ((head.magic != EXTRA_MAGIC) || (head.length > size))
         return;
     extra = calloc(head.length);
@@ -354,9 +381,20 @@ void Extra_SetAttackCount()
 void Extra_Reset()
 {
     extra_frame = 0;
+    extra_taken = 0;
     Extra_SetAttackCount();
     if (extra == 0)
         return;
+    // a fighter who turned around in the middle of his state (a roll forward) still moves by the way he began it
+    for (int i = 0; i < 2; i++)
+    {
+        GOBJ *fighter = Fighter_GetGObj(i);
+        if ((((ExtraHead *)extra)->flags & (EXTRA_TURNED << i)) && (fighter != 0))
+        {
+            FighterData *fighter_data = fighter->userdata;
+            fighter_data->facing_direction_repeated = -fighter_data->facing_direction;
+        }
+    }
     ExtraTrack *track = Extra_GetTrack();
     if (track->parts & EXTRA_RANDALL)
         Extra_SetRandall(((ExtraHead *)extra)->frame);
@@ -424,7 +462,7 @@ void Extra_Inputs()
         int entry = (stc_padlib[1] + stc_padlib[0] - 1) % stc_padlib[0];
         for (int i = 0; i < 2; i++)
         {
-            int is_played = (i == 0) ? (LabOptions_Record[OPTREC_HMNMODE].option_val == 2) : (LabOptions_Record[OPTREC_CPUMODE].option_val == RECMODE_PLAY);
+            int is_played = (i == 0) ? ((LabOptions_Record[OPTREC_HMNMODE].option_val == 2) || Extra_IsLead(extra_frame)) : (LabOptions_Record[OPTREC_CPUMODE].option_val == RECMODE_PLAY);
             GOBJ *fighter = Fighter_GetGObj(i);
             if (is_played && (fighter != 0))
             {

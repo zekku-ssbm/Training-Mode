@@ -32,6 +32,7 @@
 	lbz	r6, 0x618(r31)		# controller port
 	mulli	r6, r6, 0xC
 	add	r5, r5, r6
+	lbz	r0, 0x8(r5)		# analog A, which no pad sends: a recording's mark for a game without the next fix
 	lbz	r6, 0x2(r5)		# stick X
 	lbz	r7, 0x3(r5)		# stick Y
 	extsb	r6, r6
@@ -39,6 +40,8 @@
 
 # A stick pushed all the way along an axis (80 or more, the other axis at 6 or less) is 1.0, as Slippi's fix
 # has it: cut to the circle it comes out at 79 of 80
+	cmpwi	r0, 0xCC
+	beq	3f
 	srawi	r0, r6, 31
 	xor	r4, r6, r0
 	subf	r4, r0, r4		# |X|
