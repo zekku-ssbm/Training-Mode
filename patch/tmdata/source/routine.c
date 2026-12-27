@@ -243,7 +243,7 @@ void Routine_MatchStart()
         return;
     routine_claimed = 0;
     GOBJ *bar = GObj_Create(0, 7, 0);
-    GObj_AddGXLink(bar, Routine_BarGX, MSG_GXLINK, MSG_GXPRI);
+    GObj_AddGXLink(bar, Routine_BarGX, MSG_GXLINK, MSG_GXPRI + 3); // (over the name box and its text)
 
     RoutineBox *box = &routine->box;
     if (box->self != box)
