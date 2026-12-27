@@ -201,3 +201,70 @@ It is then in the menu, and in a routine by its name. What the routine gives an 
 - D-Pad Up and Down held, the step's name and time, pausing. **An event does not use D-Pad Up or Down for itself**, nor end the match when it is done: it goes on until the player does. (A match that ends by itself starts again, on the same step.)
 
 What an event does for the routine: when a try is over, `event_vars->Drill_Count(is_good)`, 1 or 0, once. Tries, right ones and time played go into the box. It may be called outside a routine too: nothing happens. The events from before the C ones cannot call it; `Routine_OldThink` in `patch/tmdata/source/routine.c` tells their tries by the fighters.
+
+## 6. The file of tries: MLPRACTICE
+
+Where a card file `MLPRACTICE` (game `GTME`, company `01`, not scrambled) is on card A with room for tries, the game keeps every try and every step's time in it, in a routine and in free practice. It makes no such file itself. A write comes a second after a try, every ten seconds of play, as the pause menu opens and as a match ends; nothing is written while the menu is up.
+
+It has blocks of 0x2000 bytes: the first, then the tries. In the first:
+
+| At | | |
+|---|---|---|
+| 0x0 | char[4] | `MLP1` |
+| 0x4 | u32 | a number of the writing program's, given back in the results |
+| 0x100 | | the results |
+| 0x1120 | | the ring |
+
+Results, written by the game:
+
+| At | | |
+|---|---|---|
+| 0x00 | char[4] | `MLR1` |
+| 0x04 | u32 | the number at 0x4 |
+| 0x08 | u32 | writes |
+| 0x0C | u32 | 1; and 32 once the player left the routine |
+| 0x10 | u32 | rows, a step each |
+| 0x14 | u32 | scene: major << 8, minor |
+| 0x18 | u32 | 7 |
+| 0x1C | u8 | the step, from 0 |
+| 0x20 | | rows of 64 bytes: char[32] name, u32 tries, u32 right, u32[4] 0, u32 frames, u32 step + 1 |
+
+Ring. The program that makes the file writes the head, all of it, with seq 1 for a new one:
+
+| At | | |
+|---|---|---|
+| 0x00 | char[4] | `MLRB` |
+| 0x04 | u32 | the ring's ID |
+| 0x08 | u32 | the next try's seq |
+| 0x0C | u32 | the next try's place |
+| 0x10 | u32 | places: 256 for every block after the first |
+| 0x14 | u16 | times the game was started on it |
+| 0x18 | u32 | tries lost before they could be written |
+
+A try, 32 bytes, from 0x2000 on, round and round:
+
+| At | | |
+|---|---|---|
+| 0x00 | u64 | when, the console's clock (40.5 MHz from 2000-01-01) |
+| 0x08 | u32 | seq, 0 is an empty place |
+| 0x0C | u32 | the event's frame |
+| 0x10 | u8 | kind, below |
+| 0x11 | u8 | 1 right |
+| 0x12 | u8[3] | fighter, stage, CPU (0xFF nobody), external numbers |
+| 0x15 | u8 | 0 |
+| 0x16 | u16 | which start of the game |
+| 0x18 | s32, s16, s16 | A, B, C by kind |
+
+| Kind | | A | B | C |
+|---|---|---|---|---|
+| 1 | L-Cancel Training | frames from the landing to the press, negative is before | landing state | 1 no press |
+| 2 | Ledgedash Training | GALINT, negative is late; -99 none | 0 | 1 never landed |
+| 3 | Wavedash Training | airdodge frame | angle | the perfect frame |
+| 5, 7 | Eggs-ercise, Shined Blind | how many | the best before in this step | 0 |
+| 8, 9 | Amsah-Tech, Ledge-Tech Training | 0 | 0 | 0 |
+| 10 | Reversal Training, Act OoS Frame display | frames late | state | 0 |
+| 11 | Combo Training | hits | 0 | 0 |
+| 12, 13, 14 | Act OoLag, Fastfall Timing, Act OoHitstun displays | frame | frames late | 0 |
+| 16, 17 | SDI, Powershield Training | right in a row | 0 | 0 |
+
+An event of your own: a kind number in `Runs_Kind` (`patch/tmdata/source/routine_runs.c`) and `event_vars->Drill_Try(is_good, A, B, C)` in place of `Drill_Count`.
