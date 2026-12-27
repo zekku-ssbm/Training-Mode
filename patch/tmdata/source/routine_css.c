@@ -121,6 +121,7 @@ void RoutineCSS_Init(int page, int event)
     routine->build = ROUTINE_BUILD;
     routine->is_on = 0;
     RoutineCSS_SetStage(0);
+    Runs_Finish();
     RoutineCard_Read(routine);
     if (routine->num == 0)
         return;

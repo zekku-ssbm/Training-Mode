@@ -12,6 +12,8 @@ static u8 routine_settle;  // a few frames go by so the stage, the percents and 
 static u8 routine_claimed; // the player is known for this step
 static u8 routine_rested;  // ports seen with nothing pressed: a stick resting off center is nobody
 static u16 routine_cpu_slot;
+static u8 routine_is_kept; // the player saved a spot of his own in this step (D-Pad Right)
+static u8 routine_to_kept; // and goes back to it (D-Pad Left), not to the step's start
 static u8 routine_let_go;  // nothing pressed since the step started
 
 int Routine_IsWaiting()
@@ -67,6 +69,11 @@ void Routine_SetPort(int port)
 // The step's start itself, on the frame it is played from: the frame it was loaded on went by with nobody playing
 void Routine_Start()
 {
+    if (routine_to_kept)
+    {
+        event_vars->Savestate_Load(event_vars->savestate);
+        return;
+    }
     event_vars->Savestate_Load(rec_state);
     Extra_Reset();
     return;
@@ -88,7 +95,21 @@ void Routine_Again()
     routine->state = ROUTINEBOX_LOADING;
     routine_settle = ROUTINE_RESTART;
     routine_rested = 0;
+    routine_to_kept = 0;
 
+    return;
+}
+
+void Routine_AgainKept()
+{
+    Routine_Again();
+    routine_to_kept = routine_is_kept;
+    return;
+}
+
+void Routine_Keep()
+{
+    routine_is_kept = event_vars->routine.is_on;
     return;
 }
 
@@ -105,6 +126,7 @@ void Routine_Watch(int button)
         SFX_PlayCommon(3);
         return;
     }
+    routine_to_kept = 0;
     routine_cpu_slot = LabOptions_Record[OPTREC_CPUSLOT].option_val;
     LabOptions_Record[OPTREC_HMNMODE].option_val = 2;
     LabOptions_Record[OPTREC_HMNSLOT].option_val = (button == HSD_BUTTON_DPAD_UP) ? 2 : 1;
@@ -129,6 +151,7 @@ void Routine_MainMenu()
 void Routine_Open(int settle)
 {
     Routine *routine = &event_vars->routine;
+    routine_is_kept = 0;
     routine_claimed = 0;
     Routine_MainMenu();
     if (routine->port != 0)
@@ -181,6 +204,23 @@ int Routine_IsMove(HSD_Pad *pad)
            (pad->triggerLeft >= ROUTINE_TRIGGER) || (pad->triggerRight >= ROUTINE_TRIGGER);
 }
 
+// Your game was being watched: from here on it is played. They go on with what they did in it
+void Routine_TakeOver(int port)
+{
+    if ((routine_claimed == 0) && (port != stc_hmn_controller))
+        Routine_SetPort(port);
+    routine_claimed = 1;
+    LabOptions_Record[OPTREC_HMNMODE].option_val = 0;
+    if (routine_cpu_slot == 0)
+    {
+        LabOptions_Record[OPTREC_CPUSLOT].option_val = 0;
+        rec_data.cpu_rndm_slot = 0;
+    }
+    extra_taken = 1;
+    event_vars->routine.state = ROUTINEBOX_PLAYING;
+    return;
+}
+
 void Routine_Think()
 {
     Routine *routine = &event_vars->routine;
@@ -198,13 +238,31 @@ void Routine_Think()
     if (Pause_CheckStatus(1) == 2)
         return;
 
-    // a move while your own game still plays up to the moment takes over
+    // a move takes over while your own game still plays up to the moment, and anywhere in it while you watch it
+    routine->lead = (routine->state == ROUTINEBOX_PLAYING) ? Extra_LeadLeft(event_vars->game_timer - rec_state->frame) : 0;
+    routine->lead_all = Extra_GetLead();
     if ((routine->state == ROUTINEBOX_PLAYING) && (Extra_GetLead() != 0))
     {
         if (Routine_IsMove(PadGet(stc_hmn_controller, PADGET_MASTER)) == 0)
             routine_let_go = 1;
         else if (routine_let_go)
             extra_taken = 1;
+    }
+    if ((routine->state == ROUTINEBOX_WATCHING) && (LabOptions_Record[OPTREC_HMNSLOT].option_val == 1))
+    {
+        for (int i = 0; i < 4; i++)
+        {
+            HSD_Pad *pad = PadGet(i, PADGET_MASTER);
+            if ((pad->status != 0) || (routine_claimed && (i != stc_hmn_controller)))
+                continue;
+            if (Routine_IsMove(pad) == 0)
+                routine_rested |= 1 << i;
+            else if (routine_rested & (1 << i))
+            {
+                Routine_TakeOver(i);
+                break;
+            }
+        }
     }
     if (routine->state != ROUTINEBOX_WAITING)
         return;

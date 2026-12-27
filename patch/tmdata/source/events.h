@@ -713,6 +713,8 @@ typedef struct Routine
     void (*Tap)(int button); // the event's answer to a tap of the D-Pad before the first move, 0 for none
     RoutineStep steps[ROUTINE_MAX];
     RoutineBox box;
+    u16 lead;     // your own game plays this many frames more before the controller is yours, the event's to say
+    u16 lead_all; // of this many
 } Routine;
 typedef struct EventVars
 {
@@ -733,6 +735,7 @@ typedef struct EventVars
     DevText *db_console_text;
     Routine routine; // after the original's, so events built before it still read the fields above
     void (*Drill_Count)(int is_good); // a drill's try is over: right or not (zekku/FORMAT.md)
+    void (*Drill_Try)(int is_good, int v0, int v1, int v2); // and with numbers of its own
 } EventVars;
 
 // Function prototypes
@@ -994,6 +997,11 @@ void Routine_CountMessage(int ply, char *format, int number);
 void Routine_SetOptions();
 void Routine_MatchStart();
 void Routine_Update();
+void Routine_Count(int is_good);
+void Routine_Try(int is_good, int v0, int v1, int v2);
+void Routine_Tally(int is_good);
+void Runs_Find();
+void Runs_Finish();
 char *GetEventName(int page, int event);
 int GetPageEventNum(int page);
 int GetPageNum();

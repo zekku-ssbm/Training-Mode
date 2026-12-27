@@ -316,6 +316,8 @@ void LCancel_Init(LCancelData *event_data)
 
     return 0;
 }
+static int lcl_late; // frames since a landing with no press before it
+static int lcl_late_state;
 void LCancel_Think(LCancelData *event_data, FighterData *hmn_data)
 {
 
@@ -343,6 +345,21 @@ void LCancel_Think(LCancelData *event_data, FighterData *hmn_data)
         }
     }
 
+    // no press before the landing: is there one soon after it
+    if (lcl_late > 0)
+    {
+        if (hmn_data->input.timer_trigger_any_ignore_hitlag < 30)
+        {
+            event_vars->Drill_Try(0, lcl_late, lcl_late_state, 0);
+            lcl_late = 0;
+        }
+        else if (++lcl_late > 10)
+        {
+            event_vars->Drill_Try(0, 0, lcl_late_state, 1);
+            lcl_late = 0;
+        }
+    }
+
     // if aerial landing
     if (((hmn_data->state >= ASID_LANDINGAIRN) && (hmn_data->state <= ASID_LANDINGAIRLW)) && (hmn_data->TM.state_frame == 0))
     {
@@ -357,7 +374,14 @@ void LCancel_Think(LCancelData *event_data, FighterData *hmn_data)
             event_data->hud.lcl_success++;
         }
         event_data->is_fail = is_fail; // save l-cancel bool
-        event_vars->Drill_Count(is_fail == 0);
+        // (how many frames before the landing the press was; none before it: one after it says how late, below)
+        if (hmn_data->input.timer_trigger_any_ignore_hitlag < 30)
+            event_vars->Drill_Try(is_fail == 0, -hmn_data->input.timer_trigger_any_ignore_hitlag, hmn_data->state, 0);
+        else
+        {
+            lcl_late = 1;
+            lcl_late_state = hmn_data->state;
+        }
 
         // Play appropriate sfx
         if (is_fail == 0)

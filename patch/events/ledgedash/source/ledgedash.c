@@ -412,19 +412,19 @@ void Ledgedash_HUDThink(LedgedashData *event_data, FighterData *hmn_data)
             if (hmn_data->hurtstatus.ledge_intang_left > 0)
             {
                 SFX_Play(303);
-                event_vars->Drill_Count(1);
+                event_vars->Drill_Try(1, hmn_data->hurtstatus.ledge_intang_left, 0, 0);
                 matanim = event_data->assets->hudmatanim[0];
                 Text_SetText(text_galint, 0, "%df", hmn_data->hurtstatus.ledge_intang_left);
             }
             else if (hmn_data->TM.vuln_frames < 25)
             {
-                event_vars->Drill_Count(0);
+                event_vars->Drill_Try(0, -hmn_data->TM.vuln_frames, 0, 0);
                 matanim = event_data->assets->hudmatanim[1];
                 Text_SetText(text_galint, 0, "-%df", hmn_data->TM.vuln_frames);
             }
             else
             {
-                event_vars->Drill_Count(0);
+                event_vars->Drill_Try(0, -99, 0, 0);
                 matanim = event_data->assets->hudmatanim[1];
                 Text_SetText(text_galint, 0, "-");
             }
@@ -496,7 +496,7 @@ void Ledgedash_ResetThink(LedgedashData *event_data, GOBJ *hmn)
                  (hmn_data->TM.state_frame >= 7)))
             {
                 // reset and play sfx
-                event_vars->Drill_Count(0);
+                event_vars->Drill_Try(0, -99, 0, 1); // (it never landed)
                 Fighter_PlaceOnLedge(event_data, hmn, event_data->ledge_line, (float)event_data->ledge_dir);
                 SFX_PlayCommon(3);
             }

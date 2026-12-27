@@ -5342,13 +5342,14 @@ void Savestates_Update()
                 if (((pad->down & HSD_BUTTON_DPAD_RIGHT) != 0) && ((pad->held & (blacklist)) == 0))
                 {
                     // save state
-                    event_vars->Savestate_Save(event_vars->savestate);
+                    if (event_vars->Savestate_Save(event_vars->savestate))
+                        Routine_Keep();
                 }
                 else if (((pad->down & HSD_BUTTON_DPAD_LEFT) != 0) && ((pad->held & (blacklist)) == 0))
                 {
                     // load state
                     event_vars->Savestate_Load(event_vars->savestate);
-                    Routine_Again();
+                    Routine_AgainKept();
 
                     // re-roll random slot
                     if (LabOptions_Record[OPTREC_HMNSLOT].option_val == 0)

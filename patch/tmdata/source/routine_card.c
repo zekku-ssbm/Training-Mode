@@ -291,6 +291,7 @@ void RoutineCard_Read(Routine *routine)
         }
         HSD_Free(buffer);
         RoutineCard_ReadDrills(routine);
+        Runs_Find();
     }
 
     CARDUnmount(0);

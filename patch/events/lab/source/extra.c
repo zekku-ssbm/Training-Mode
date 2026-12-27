@@ -115,6 +115,10 @@ int Extra_IsLead(int frame)
     }
     return 1;
 }
+int Extra_LeadLeft(int frame)
+{
+    return ((Extra_IsLead(frame) == 0) || (frame < 0)) ? 0 : (((ExtraHead *)extra)->lead - frame);
+}
 int Extra_GetLead()
 {
     ExtraHead *head = extra;
