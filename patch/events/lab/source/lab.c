@@ -6511,6 +6511,8 @@ int Export_Compress(u8 *dest, u8 *source, u32 size)
     return compress_size;
 }
 
+#include "routine.c"
+
 // Init Function
 void Event_Init(GOBJ *gobj)
 {
@@ -6560,6 +6562,8 @@ void Event_Init(GOBJ *gobj)
         Record_MemcardLoad(*onload_slot, *onload_fileno);
     }
 
+    Routine_Init();
+
     return;
 }
 // Update Function
@@ -6588,6 +6592,9 @@ void Event_Think(GOBJ *event)
     GOBJ *cpu = Fighter_GetGObj(1);
     FighterData *cpu_data = cpu->userdata;
     HSD_Pad *pad = PadGet(hmn_data->player_controller_number, PADGET_ENGINE);
+
+    // next and back in a routine
+    Routine_Think();
 
     // update menu's percent
     LabOptions_General[OPTGEN_HMNPCNT].option_val = hmn_data->dmg.percent;
