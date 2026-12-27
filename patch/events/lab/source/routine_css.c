@@ -98,13 +98,18 @@ void RoutineCSS_Read(Routine *routine)
     return;
 }
 
-// Starts the match a step needs
+// Starts the match a step needs. The match before may have left the same fighter's files in memory, already used:
+// they are let go first and read again (the game's own way to empty its preload table: reset, update, wait).
+static void (*Preload_LetGo)() = 0x800174BC;
+
 void RoutineCSS_Open(RoutineStep *step)
 {
     VSMinorData *css_minorscene = *stc_css_minorscene;
     Preload *preload = Preload_GetTable();
     int hmn_index = (*stc_css_hmnport > 0) ? 1 : 0;
     int cpu_index = 1 - hmn_index;
+
+    Preload_LetGo();
 
     css_minorscene->vs_data.match_init.playerData[hmn_index].kind = step->hmn;
     css_minorscene->vs_data.match_init.playerData[hmn_index].costume = step->hmn_costume;
