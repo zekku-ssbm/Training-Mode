@@ -398,7 +398,7 @@ void Drill_CreateBox()
     box->scale.X = 4.6;
     box->scale.Y = 3.6;
     box->scale.Z = 3;
-    box->trans.X = 0;
+    box->trans.X = 13; // beside the tip box a routine says its steps in
     box->trans.Y = 17;
     JOBJ *bar;
     JOBJ_GetChild(box, &bar, 4, -1);
@@ -429,7 +429,10 @@ void Drill_CreateBox()
 // Every round begins from the same saved start, whatever happened in the one before (a KO, a held item, a grab)
 void Drill_Round()
 {
+    // (the port you play on may have been settled after the start was saved)
+    int port = Drill_Get(HMN)->player_controller_number;
     event_vars->Savestate_Load(event_vars->savestate);
+    Fighter_GetPlayerblock(HMN)->controller = port;
     drill.phase = DRILL_PLAYING;
     drill.frame = 0;
     drill.Start();
