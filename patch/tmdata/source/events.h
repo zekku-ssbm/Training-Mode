@@ -672,7 +672,7 @@ typedef struct RoutineStep
     u16 seconds;     // how long it is meant for, 0 is no length: "ML !03,300 Name"
     char name[32];   // without the mark, the number and the seconds
 } RoutineStep;
-// What a program outside reads while the game runs, and where it asks for a step (zekku/FORMAT.md, part 4)
+// What a program outside reads while the game runs, and where it asks for a step (zekku/FORMAT.md)
 #define ROUTINE_BOX_VERS 2
 enum ROUTINE_BOX_STATE
 {

@@ -27,7 +27,8 @@ void RoutineCSS_SetStage(RoutineStep *step)
         routine_desc->matchData->stage = routine_desc_stage;
         routine_desc = 0;
     }
-    if ((step != 0) && (step->stage != -1))
+    // (an event with a stage of its own keeps it)
+    if ((step != 0) && (step->stage != -1) && (GetEventDesc(step->page, step->event)->matchData->stage == -1))
     {
         routine_desc = GetEventDesc(step->page, step->event);
         routine_desc_select = routine_desc->isSelectStage;
@@ -56,9 +57,10 @@ void RoutineCSS_Open(Routine *routine)
     RoutineStep *step = &routine->steps[routine->step];
     VSMinorData *css_minorscene = *stc_css_minorscene;
     Preload *preload = Preload_GetTable();
+    EventDesc *event = GetEventDesc(step->page, step->event);
 
     Preload_LetGo();
-    if (GetEventDesc(step->page, step->event)->isChooseCPU)
+    if (event->isChooseCPU)
     {
         int hmn = (*stc_css_hmnport > 0) ? 1 : 0;
         RoutineCSS_SetPlayer(hmn, hmn, step->hmn, step->hmn_costume);
@@ -69,11 +71,18 @@ void RoutineCSS_Open(Routine *routine)
         // one player's screen: whichever port it is for
         for (int i = 0; i < 4; i++)
             RoutineCSS_SetPlayer(i, 0, step->hmn, step->hmn_costume);
+        // the event's own opponent and stage, let go above
+        if (event->matchData->cpuKind != -1)
+        {
+            preload->fighters[1].kind = event->matchData->cpuKind;
+            preload->fighters[1].costume = 0;
+        }
     }
-    if (step->stage != -1)
+    int stage = (event->matchData->stage != -1) ? event->matchData->stage : step->stage;
+    if (stage != -1)
     {
-        css_minorscene->vs_data.match_init.stage = step->stage;
-        preload->stage = step->stage;
+        css_minorscene->vs_data.match_init.stage = stage;
+        preload->stage = stage;
     }
     Preload_Update();
     RoutineCSS_SetStage(step);

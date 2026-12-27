@@ -136,6 +136,8 @@ void Routine_Open(int settle)
     Routine_Again();
     routine_settle = settle;
     routine->has_line = (Routine_LineSlot() != -1);
+    if (LabOptions_Record[OPTREC_CPUSLOT].option_val == 0)
+        rec_data.cpu_rndm_slot = Record_GetRandomSlot(&rec_data.cpu_inputs);
     return;
 }
 

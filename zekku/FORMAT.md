@@ -88,7 +88,7 @@ A record:
 | 0x30 | char[32] | the step's name on screen |
 | 0x50 | 8 x char[40], char[24] | options: where, and the value |
 
-An option is named as the event's own menu names it, folders joined by ` > `: `CPU Options > Shield` = `On`. A value is one of the option's words, or a number for one that counts. One that is not there is passed over.
+An option is named as the event's own menu names it, folders joined by ` > `: `CPU Options > Shield` = `On`. A value is one of the option's words, or a number for one that counts. One that is not there is passed over. The on-screen displays are named `OSDs > ` and their name in the display menu: `OSDs > Act OoLag` = `On`.
 
 ## 3. More about the moment: ZKX1
 
@@ -96,7 +96,7 @@ A save state holds the fighters and nothing else of the game. A recording can ca
 
 Every offset counts from the first byte of this part, and 0 is none.
 
-Head, 16 bytes:
+Head, 24 bytes:
 
 | At | Type | |
 |---|---|---|
@@ -107,6 +107,8 @@ Head, 16 bytes:
 | 0x08 | s32 | the replay's frame the save state is on |
 | 0x0C | u16 | where the items are |
 | 0x0E | u16 | 1: the player's port came after the opponent's in the replay |
+| 0x10 | u8[6] | how often the CPU plays each of its slots when CPU Record Slot is Random; all 0 is as often each |
+| 0x16 | u16 | 0 |
 
 Tracks, 28 bytes each, right after the head. Frame 1 is the first after the save state:
 
@@ -121,7 +123,7 @@ Tracks, 28 bytes each, right after the head. Frame 1 is the first after the save
 | 0x0C | u32 | step: if not 0, there is one seed only and each frame's is this much more than the one before |
 | 0x10 | float[2] | heights of Fountain of Dreams' side platforms before frame 0, left and right |
 | 0x18 | u8[2] | 1: that platform is under the floor |
-| 0x1A | u8 | stage parts to put back: 1 Randall, 2 Fountain of Dreams' platforms |
+| 0x1A | u8 | 1 put Randall back, 2 put Fountain of Dreams' platforms back, 4 the game was played without the controller fix that makes a stick at an axis' end 1.0 |
 | 0x1B | u8 | 0 |
 
 Randall's place follows from the replay's frame alone.
@@ -182,7 +184,7 @@ To go to a step, write its number at 0x1C, then a number at 0x18 that differs fr
 
 The rest of the box is only for reading. The game writes nothing back to the card.
 
-A disc that opens Routines has `MLROUTINE1` in its files.
+A disc that opens Routines has `MLROUTINE2` in `TM/TmDt.dat`; the number at the end is the box's version.
 
 The box is `RoutineBox` in `patch/tmdata/source/events.h`; `patch/tmdata/source/routine.c` keeps it.
 
@@ -195,6 +197,6 @@ The box is `RoutineBox` in `patch/tmdata/source/events.h`; `patch/tmdata/source/
 It is then in the menu, and in a routine by its name. What the routine gives an event, with nothing for it to do:
 - fighter, costume, CPU, stage (`isChooseCPU`, `isSelectStage` and `playerKind` -1 in its EventDesc say what it takes);
 - its options, set by name after `Event_Init`, `onOptionChange` called as the menu does;
-- D-Pad Up and Down held, the step's name and time, pausing. **An event does not use D-Pad Up or Down for itself**, nor End the match when it is done: it goes on until the player does.
+- D-Pad Up and Down held, the step's name and time, pausing. **An event does not use D-Pad Up or Down for itself**, nor end the match when it is done: it goes on until the player does. (A match that ends by itself starts again, on the same step.)
 
-What an event does for the routine: when a try is over, `event_vars->Drill_Count(is_good)`, 1 or 0, once. Tries, right ones and time played go into the box. It may be called outside a routine too: nothing happens.
+What an event does for the routine: when a try is over, `event_vars->Drill_Count(is_good)`, 1 or 0, once. Tries, right ones and time played go into the box. It may be called outside a routine too: nothing happens. The events from before the C ones cannot call it; `Routine_OldThink` in `patch/tmdata/source/routine.c` tells their tries by the fighters.
