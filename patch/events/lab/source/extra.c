@@ -11,7 +11,7 @@ typedef struct ExtraHead
     u8 item_num;
     s32 frame; // the replay's frame the save state is on
     u16 items;
-    u16 is_second; // the player's port came after the other's in the game
+    u16 flags; // EXTRA_SECOND and on
     u8 chances[6]; // the CPU's slots', for a random pick; all 0 is as often each
     u16 lead;      // your own recording plays this many frames before the controller is yours
 } ExtraHead;
@@ -86,6 +86,8 @@ static void (*Stage_PlayAnim)(GOBJ *gobj, int joint, int kind, int unk, float fr
 // The game takes the fighters in the order of their ports, and who comes first shows (a fighter who jumps out of the
 // other's way before it is pushed). Here the player is always made first: the other way round where the game had it so
 static void (*GObj_Reorder)(int kind, GOBJ *gobj, int p_link, int p_priority, GOBJ *position) = 0x8039032C;
+#define EXTRA_SECOND 1 // the player's port came after the other's in the game
+#define EXTRA_TURNED 2 // the player turned around since his state began; the next bit: the opponent did
 void Extra_SetOrder(int is_second)
 {
     int last = is_second ? 0 : 1;
@@ -160,7 +162,7 @@ void Extra_Load(u8 *data, int size)
     if (size < sizeof(ExtraHead))
         return;
     memcpy(&head, data, sizeof(ExtraHead));
-    Extra_SetOrder((head.magic == EXTRA_MAGIC) && (head.is_second != 0));
+    Extra_SetOrder((head.magic == EXTRA_MAGIC) && (head.flags & EXTRA_SECOND));
     if ((head.magic != EXTRA_MAGIC) || (head.length > size))
         return;
     extra = calloc(head.length);
@@ -379,6 +381,16 @@ void Extra_Reset()
     Extra_SetAttackCount();
     if (extra == 0)
         return;
+    // a fighter who turned around in the middle of his state (a roll forward) still moves by the way he began it
+    for (int i = 0; i < 2; i++)
+    {
+        GOBJ *fighter = Fighter_GetGObj(i);
+        if ((((ExtraHead *)extra)->flags & (EXTRA_TURNED << i)) && (fighter != 0))
+        {
+            FighterData *fighter_data = fighter->userdata;
+            fighter_data->facing_direction_repeated = -fighter_data->facing_direction;
+        }
+    }
     ExtraTrack *track = Extra_GetTrack();
     if (track->parts & EXTRA_RANDALL)
         Extra_SetRandall(((ExtraHead *)extra)->frame);
