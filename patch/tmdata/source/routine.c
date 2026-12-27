@@ -12,7 +12,8 @@
 // the event mode's scenes, as the Add SSS To Event Match Scene List code leaves them
 static MinorScene **stc_event_scenes = 0x803DB010;
 static u8 *stc_minor_next = 0x80479D35;
-static void *stc_match_decide;
+static u8 *stc_scene_major = 0x80479D30;
+static void (*stc_match_decide)(MinorScene *minor);
 
 static int routine_held; // the D-Pad button held
 static u8 routine_hold;  // for how many frames
@@ -20,12 +21,159 @@ static u8 routine_latch; // held since the step before: nothing until it is let 
 static u8 routine_said;  // the step's name was up
 static u8 routine_over;  // its time is up: 1 to say, 2 said
 static u8 routine_was;   // the state a frame ago
+static u8 routine_first;   // the match's first frame
+static u8 routine_claimed; // a drill's player is known
+static u16 routine_old_was;
+static u8 routine_old_open; // a try is under way
+static u8 routine_old;     // what a try is in an event from before the C ones (ROUTINE_OLD, below)
+static u16 routine_old_best;
+#define ROUTINEOLD_NONE 0
 
-// After the match: back to the character select instead of out of event mode
+// After a step's match: back to the character select, which opens the step that is on - the next one, or the same again
+// when the event ended by itself (its time was up). Left by the pause menu, it is the player's: out, as always
+static u8 routine_left; // the pause menu was up on the match's last frame
+static u8 routine_gone; // the match ends for another step
+void Routine_OldEnd();
 void Routine_Decide(MinorScene *minor)
 {
     (*stc_event_scenes)[1].minor_decide = stc_match_decide;
-    *stc_minor_next = 0 + 1;
+    if (routine_left == 1)
+        stc_match_decide(minor);
+    else
+    {
+        if (routine_gone == 0)
+            Routine_OldEnd();
+        *stc_minor_next = 0 + 1;
+    }
+    return;
+}
+
+// The on-screen displays, which are no event's option but a set of bits on the card: "OSDs > Act OoLag" = "On". Names as
+// their own menu has them (Toggle UI), bits as in Globals.s; says: the message each puts up, for the counting
+typedef struct RoutineDisplay
+{
+    char *name;
+    int bit;
+    char *says;
+} RoutineDisplay;
+static RoutineDisplay routine_displays[] = {
+    {"Wavedash Info", 0, 0},
+    {"L-Cancel", 1, 0},
+    {"Missed Tech", 2, 0},
+    {"Act OoS Frame", 3, "Act OoShield\nFrame"},
+    {"Dashback", 5, 0},
+    {"Shield Drop", 6, 0},
+    {"Powershield Frame", 9, 0},
+    {"SDI Inputs", 10, 0},
+    {"Act OoLag", 16, "Act OoWait\nFrame"},
+    {"Act OoJump", 18, 0},
+    {"Fastfall Timing", 20, "Fastfall\nFrame"},
+    {"Ledgedash Info", 26, 0},
+    {"Act OoHitstun", 28, "Act OoHitstun\nFrame"},
+};
+static char *routine_says; // what the drill's display says as a try is over
+static u8 routine_says_within; // right within this many frames
+#define ROUTINE_OSDS "OSDs > "
+void Routine_SetDisplay(char *name, char *value)
+{
+    int *bits = *(int *)(R13 + (-0x77C0)) + 0x1F24;
+    for (int i = 0; i < sizeof(routine_displays) / sizeof(RoutineDisplay); i++)
+    {
+        RoutineDisplay *display = &routine_displays[i];
+        if (strcmp(display->name, name) != 0)
+            continue;
+        if (strcmp(value, "On") == 0)
+        {
+            *bits |= (1 << display->bit);
+            routine_says = display->says;
+            routine_says_within = (display->bit == 3) ? 2 : 1; // (out of shield: 2, as the reversals are counted)
+        }
+        else
+            *bits &= ~(1 << display->bit);
+    }
+    return;
+}
+
+// A display's message, where the drill has one on: a try, right on the first frames
+void Routine_CountMessage(int ply, char *format, int number)
+{
+    if ((stc_event_vars.routine.is_on == 1) && (routine_says != 0) && (ply == 0) &&
+        (strncmp(format, routine_says, strlen(routine_says)) == 0))
+        Routine_Count(number <= routine_says_within);
+    return;
+}
+
+// Sets an option as the event's own menu does: "CPU Options > Shield" = "On", or a number for one that counts
+void Routine_SetOption(char *where, char *value)
+{
+    if (strncmp(where, ROUTINE_OSDS, sizeof(ROUTINE_OSDS) - 1) == 0)
+    {
+        Routine_SetDisplay(where + sizeof(ROUTINE_OSDS) - 1, value);
+        return;
+    }
+
+    // (an event from before the C ones has no such menu)
+    EventMenu *menu = (stc_event_vars.evFunction.menu_start != 0) ? *stc_event_vars.evFunction.menu_start : 0;
+    while (menu != 0)
+    {
+        // the name up to " > ", which goes into that menu
+        int length = 0;
+        while ((where[length] != 0) && (strncmp(&where[length], " > ", 3) != 0))
+            length++;
+
+        EventOption *option = 0;
+        for (int i = 0; i < menu->option_num; i++)
+        {
+            char *name = menu->options[i].option_name;
+            if ((name != 0) && (strncmp(name, where, length) == 0) && (name[length] == 0))
+                option = &menu->options[i];
+        }
+        if (option == 0)
+            return;
+
+        if (where[length] != 0)
+        {
+            where += length + 3;
+            menu = option->menu;
+            continue;
+        }
+
+        int to = -1;
+        if (option->option_kind == OPTKIND_STRING)
+        {
+            for (int i = 0; i < option->value_num; i++)
+            {
+                if (strcmp(((char **)option->option_values)[i], value) == 0)
+                    to = i;
+            }
+        }
+        else if (option->option_kind == OPTKIND_INT)
+        {
+            to = 0;
+            for (char *digit = value; (*digit >= '0') && (*digit <= '9'); digit++)
+                to = (to * 10) + (*digit - '0');
+        }
+        if ((to >= 0) && (to != option->option_val))
+        {
+            option->option_val = to;
+            if (option->onOptionChange != 0)
+                option->onOptionChange(stc_event_vars.menu_gobj, to);
+        }
+        return;
+    }
+    return;
+}
+
+// The drill's options, once its event is there. Read off the card before the match (routine_css.c): a match has no
+// memory for the card but the Lab's
+void Routine_SetOptions()
+{
+    Routine *routine = &stc_event_vars.routine;
+    RoutineStep *step = &routine->steps[routine->step];
+    if ((routine->is_on == 0) || (step->file != -1))
+        return;
+    for (int i = 0; (i < routine_drill.option_num) && (i < ROUTINE_OPTIONS); i++)
+        Routine_SetOption(routine_drill.options[i].where, routine_drill.options[i].value);
     return;
 }
 
@@ -53,8 +201,22 @@ void Routine_MatchStart()
     routine->Tap = 0;
     routine->state = ROUTINEBOX_PLAYING;
     routine->has_line = 0;
+    routine_says = 0;
     if (routine->is_on == 0)
         return;
+
+    // the match goes back to the step however it ends, but by the pause menu
+    MinorScene *match = &(*stc_event_scenes)[1];
+    if (match->minor_decide != Routine_Decide)
+    {
+        stc_match_decide = match->minor_decide;
+        match->minor_decide = Routine_Decide;
+    }
+    routine_left = 0;
+    routine_gone = 0;
+    routine_old = ROUTINEOLD_NONE;
+    routine_first = 1;
+    routine_claimed = 0;
 
     RoutineBox *box = &routine->box;
     if (box->self != box)
@@ -91,12 +253,14 @@ void Routine_Go(Routine *routine, int to)
         return;
     }
 
-    MinorScene *match = &(*stc_event_scenes)[1];
-    if (match->minor_decide != Routine_Decide)
-    {
-        stc_match_decide = match->minor_decide;
-        match->minor_decide = Routine_Decide;
-    }
+    // the event the next character select is for
+    Memcard *memcard = R13_PTR(MEMCARD);
+    memcard->TM_EventPage = routine->steps[to].page;
+    memcard->EventBackup.event = routine->steps[to].event;
+
+    routine_left = 0;
+    routine_gone = 1;
+    routine_old_best = 0;
     HSD_Update *update = HSD_UPDATE;
     update->pause_develop = 0;
     Match *current = MATCH;
@@ -145,6 +309,31 @@ void Routine_Say(Routine *routine)
     return;
 }
 
+// An event from before the C ones has no functions of its own here: the routine's go on the game's frame directly
+void Routine_OldFrame()
+{
+    Routine_Update();
+    return;
+}
+void Routine_OldEventStart()
+{
+    Memcard *memcard = R13_PTR(MEMCARD);
+    if ((*stc_scene_major != 43) || (stc_event_vars.routine.is_on != 2) ||
+        (GetEventDesc(memcard->TM_EventPage, memcard->EventBackup.event)->eventFile != 0))
+        return;
+    Routine_MatchStart();
+    EventDesc *event = GetEventDesc(memcard->TM_EventPage, memcard->EventBackup.event);
+    routine_old = Routine_OldKind(event);
+    routine_old_was = 0;
+    routine_old_open = 0;
+    if (event == &Reversal)
+        Routine_SetDisplay("Act OoS Frame", "On");
+    Routine_SetOptions();
+    HSD_Update *update = HSD_UPDATE;
+    update->onFrame = Routine_OldFrame;
+    return;
+}
+
 // A drill's try is over. Any event may call it (event_vars->Drill_Count), in a routine or not
 void Routine_Count(int is_good)
 {
@@ -155,6 +344,133 @@ void Routine_Count(int is_good)
         routine->box.tries[routine->step]++;
     if (is_good && (routine->box.goods[routine->step] < 0xFFFF))
         routine->box.goods[routine->step]++;
+    return;
+}
+
+// The events from before the C ones count nothing for a routine themselves: what a try is in each, told by the fighters
+enum ROUTINE_OLD
+{
+    ROUTINEOLD_ROW = 1, // the event's own score, what was right in a row, 0 again by a miss
+    ROUTINEOLD_TECH,  // every hit you take: right when you tech it
+    ROUTINEOLD_COMBO, // every combo of yours: right when it kills
+    ROUTINEOLD_RUN,   // the event's own time: right when it beats the ones before it in this step
+};
+
+int Routine_OldKind(EventDesc *event)
+{
+    if ((event == &SDI) || (event == &Powershield))
+        return ROUTINEOLD_ROW;
+    if ((event == &AmsahTech) || (event == &Ledgetech))
+        return ROUTINEOLD_TECH;
+    if (event == &Combo)
+        return ROUTINEOLD_COMBO;
+    if ((event == &Eggs) || (event == &Multishine))
+        return ROUTINEOLD_RUN;
+    return ROUTINEOLD_NONE;
+}
+
+static int (*Playerblock_GetKills)(int ply, int of) = 0x80034F24;
+void Routine_OldThink()
+{
+    u16 score = *(u16 *)(R13 + (-0x4EA8));
+    GOBJ *hmn = Fighter_GetGObj(0);
+    if (hmn == 0)
+        return;
+    int state = ((FighterData *)hmn->userdata)->state;
+    int is_dead = (state <= ASID_REBIRTHWAIT);
+
+    switch (routine_old)
+    {
+    case (ROUTINEOLD_ROW):
+    {
+        if ((routine_first == 0) && (score > routine_old_was))
+        {
+            for (int i = routine_old_was; i < score; i++)
+                Routine_Count(1);
+        }
+        else if ((routine_first == 0) && (score == 0) && (routine_old_was > 0))
+            Routine_Count(0);
+        routine_old_was = score;
+        break;
+    }
+    case (ROUTINEOLD_TECH):
+    {
+        int is_hit = (state >= ASID_DAMAGEHI1) && (state <= ASID_DAMAGEFLYROLL);
+        int is_tech = (state >= ASID_PASSIVE) && (state <= ASID_PASSIVECEIL);
+        if (routine_old_open && (is_tech || is_dead || (is_hit == 0)))
+        {
+            // (tumbling on is the same try)
+            if (is_tech || is_dead || (state != ASID_DAMAGEFALL))
+            {
+                Routine_Count(is_tech);
+                routine_old_open = 0;
+            }
+        }
+        else if (is_hit)
+            routine_old_open = 1;
+        break;
+    }
+    case (ROUTINEOLD_COMBO):
+    {
+        GOBJ *cpu = Fighter_GetGObj(1);
+        if (cpu == 0)
+            break;
+        int cpu_state = ((FighterData *)cpu->userdata)->state;
+        int is_kill = (cpu_state < ASID_REBIRTH);
+        if (routine_old_open && (is_kill || (score == 0)))
+        {
+            Routine_Count(is_kill);
+            routine_old_open = 0;
+        }
+        else if ((score > 0) && (is_kill == 0) && (cpu_state > ASID_REBIRTHWAIT))
+            routine_old_open = 1;
+        break;
+    }
+    case (ROUTINEOLD_RUN):
+    {
+        routine_old_was = Playerblock_GetKills(0, 5);
+        break;
+    }
+    }
+    routine_first = 0;
+
+    return;
+}
+
+// The match ends by itself: a run is over
+void Routine_OldEnd()
+{
+    if (routine_old == ROUTINEOLD_RUN)
+    {
+        Routine_Count((routine_old_was > 0) && (routine_old_was >= routine_old_best));
+        if (routine_old_was > routine_old_best)
+            routine_old_best = routine_old_was;
+    }
+    return;
+}
+
+// Whoever presses first plays a drill, on any port (a recording's step has its own: events/lab/source/routine.c)
+void Routine_FindPlayer(Routine *routine)
+{
+    if ((routine->steps[routine->step].file != -1) || routine_claimed)
+        return;
+    int port = -1;
+    for (int i = 0; i < 4; i++)
+    {
+        HSD_Pad *pad = PadGet(i, PADGET_MASTER);
+        if ((pad->status == 0) && ((pad->held & 0x1F70) || (abs(pad->stickX) > 40) || (abs(pad->stickY) > 40)))
+            port = i;
+    }
+    if (port == -1)
+        return;
+    routine_claimed = 1;
+    routine->port = port + 1;
+    GOBJ *fighter = Fighter_GetGObj(0);
+    if (fighter == 0)
+        return;
+    FighterData *fighter_data = fighter->userdata;
+    Fighter_GetPlayerblock(0)->controller = port;
+    fighter_data->player_controller_number = port;
     return;
 }
 
@@ -169,6 +485,10 @@ void Routine_Update()
 
     // the box
     int is_menu = (Pause_CheckStatus(1) == 2);
+    routine_left = is_menu;
+    if (routine_old != ROUTINEOLD_NONE)
+        Routine_OldThink();
+    Routine_FindPlayer(routine);
     box->beat++;
     if (box->taken != box->answer)
         box->answer = box->taken; // (the step asked for plays its first frame)

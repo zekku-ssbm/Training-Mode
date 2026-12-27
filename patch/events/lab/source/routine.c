@@ -22,7 +22,7 @@ int Routine_IsWaiting()
 int Routine_LineSlot()
 {
     int last = -1;
-    if ((event_vars->routine.is_on == 0) || (rec_data.hmn_inputs[1]->num == 0))
+    if ((event_vars->routine.is_on == 0) || (event_vars->routine.steps[event_vars->routine.step].file == -1) || (rec_data.hmn_inputs[1]->num == 0))
         return -1;
     for (int i = 1; i < REC_SLOTS; i++)
     {
@@ -75,7 +75,7 @@ void Routine_Start()
 void Routine_Again()
 {
     Routine *routine = &event_vars->routine;
-    if (routine->is_on == 0)
+    if ((routine->is_on == 0) || (routine->steps[routine->step].file == -1))
         return;
 
     if (routine->state == ROUTINEBOX_WATCHING)
@@ -144,7 +144,7 @@ int Routine_Load(RoutineStep *from, RoutineStep *step)
 {
     Routine *routine = &event_vars->routine;
 
-    if ((from->hmn != step->hmn) || (from->hmn_costume != step->hmn_costume) || (from->cpu != step->cpu) ||
+    if ((step->file == -1) || (from->hmn != step->hmn) || (from->hmn_costume != step->hmn_costume) || (from->cpu != step->cpu) ||
         (from->cpu_costume != step->cpu_costume) || (from->stage != step->stage))
         return 0;
 
@@ -161,7 +161,8 @@ int Routine_Load(RoutineStep *from, RoutineStep *step)
 void Routine_Init()
 {
     Routine *routine = &event_vars->routine;
-    if (routine->is_on == 0)
+    // (the Lab as a drill has no recording to wait for)
+    if ((routine->is_on == 0) || (routine->steps[routine->step].file == -1))
         return;
     routine->Load = Routine_Load;
     routine->Tap = Routine_Watch;
@@ -173,7 +174,7 @@ void Routine_Think()
 {
     Routine *routine = &event_vars->routine;
 
-    if (routine->is_on == 0)
+    if ((routine->is_on == 0) || (routine->steps[routine->step].file == -1))
         return;
 
     if ((routine->state == ROUTINEBOX_LOADING) && (--routine_settle == 0))

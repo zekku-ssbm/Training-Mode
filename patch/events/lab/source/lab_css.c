@@ -12,8 +12,6 @@ static _HSD_ImageDesc image_desc = {
 static GXColor text_white = {255, 255, 255, 255};
 static GXColor text_gold = {255, 211, 0, 255};
 
-#include "routine_css.c"
-
 // OnLoad
 void OnCSSLoad(ArchiveInfo *archive)
 {
@@ -56,9 +54,6 @@ void OnCSSLoad(ArchiveInfo *archive)
     event_desc->isSelectStage = 1;
     event_desc->matchData->stage = -1;
     *onload_fileno = -1;
-
-    // a routine on the card opens its step by itself
-    RoutineCSS_Init();
 
     return;
 }

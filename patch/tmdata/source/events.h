@@ -989,5 +989,13 @@ int Tip_Display(int lifetime, char *fmt, ...);
 void Tip_Destroy(); // 0 = immediately destroy, 1 = force exit
 void Tip_Think(GOBJ *gobj);
 void Routine_Count(int is_good);
+void Routine_OldEventStart();
+void Routine_CountMessage(int ply, char *format, int number);
+void Routine_SetOptions();
+void Routine_MatchStart();
+void Routine_Update();
+char *GetEventName(int page, int event);
+int GetPageEventNum(int page);
+int GetPageNum();
 
 #define TIP_TXTJOINT 2

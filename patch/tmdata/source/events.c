@@ -1446,6 +1446,8 @@ void EventLoad()
         evFunction->Event_Init(gobj);
     }
 
+    Routine_SetOptions();
+
     // Store update function
     HSD_Update *update = HSD_UPDATE;
     update->onFrame = EventUpdate;
@@ -1489,6 +1491,7 @@ void EventUpdate()
 }
 
 #include "routine.c"
+#include "routine_css.c"
 
 //////////////////////
 /// Hook Functions ///
@@ -1578,8 +1581,8 @@ void OnBoot()
     if (stc_event_vars.routine.num > 0)
     {
         Memcard *memcard = R13_PTR(MEMCARD);
-        memcard->TM_EventPage = 1;
-        memcard->EventBackup.event = 0;
+        memcard->TM_EventPage = stc_event_vars.routine.steps[0].page;
+        memcard->EventBackup.event = stc_event_vars.routine.steps[0].event;
         Scene_EnterMajor(43);
     }
     return;
@@ -1590,6 +1593,7 @@ void OnStartMelee()
 
     Message_Init();
     Tip_Init();
+    Routine_OldEventStart();
 
     return;
 }
@@ -2550,6 +2554,10 @@ GOBJ *Message_Display(int msg_kind, int queue_num, int msg_color, char *format, 
 {
 
     va_list args;
+
+    va_start(args, format);
+    Routine_CountMessage(queue_num, format, va_arg(args, int));
+    va_end(args);
 
     MsgMngrData *mgr_data = stc_msgmgr->userdata;
 
@@ -4555,6 +4563,9 @@ char *GetEventFile(int page, int event)
 }
 char *GetCSSFile(int page, int event)
 {
+    // (asked as the event's character select comes up, and only then: ASM/training-mode/Hooks/OnCSSLoad.asm)
+    RoutineCSS_Init(page, event);
+
     EventDesc *thisEvent = GetEventDesc(page, event);
     return (thisEvent->eventCSSFile);
 }

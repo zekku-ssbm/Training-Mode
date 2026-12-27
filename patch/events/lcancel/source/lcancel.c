@@ -357,6 +357,7 @@ void LCancel_Think(LCancelData *event_data, FighterData *hmn_data)
             event_data->hud.lcl_success++;
         }
         event_data->is_fail = is_fail; // save l-cancel bool
+        event_vars->Drill_Count(is_fail == 0);
 
         // Play appropriate sfx
         if (is_fail == 0)

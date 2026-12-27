@@ -38,6 +38,7 @@ typedef struct ExtraMove
 
 #define EXTRA_RANDALL 1 // ExtraTrack.parts
 #define EXTRA_FOUNTAIN 2
+#define EXTRA_NOCARDINALS 4 // the game was played without the fix that makes a stick at an axis' end 1.0
 typedef struct ExtraItem
 {
     u8 ply; // 0 the player's
@@ -408,6 +409,7 @@ void Extra_Inputs()
                 u8 *stick = &queue[(entry * 0x30) + (fighter_data->player_controller_number * 0xC) + 2];
                 stick[0] = raw[(i * 2)];
                 stick[1] = raw[(i * 2) + 1];
+                stick[6] = (track->parts & EXTRA_NOCARDINALS) ? 0xCC : 0; // (UCF Store Inputs.asm)
             }
         }
     }
