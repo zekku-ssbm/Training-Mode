@@ -652,6 +652,27 @@ typedef struct evFunction
     void (*Event_Think)(GOBJ *event);
     EventMenu **menu_start;
 } evFunction;
+// A Routine: the recordings on the card whose name starts "ML !", in name order, played one after another.
+// Kept here, in the file that stays loaded, so it outlives a match.
+#define ROUTINE_MAX 40
+#define ROUTINE_MARK "ML !"
+typedef struct RoutineStep
+{
+    s8 file;         // which TMREC file on the card, counted as Record_MemcardLoad counts them
+    u8 hmn;          // fighters as the recording's header names them
+    u8 hmn_costume;  //
+    u8 cpu;          //
+    u8 cpu_costume;  //
+    u16 stage;       // external stage ID
+    char name[32];   //
+} RoutineStep;
+typedef struct Routine
+{
+    u8 num;    // steps on the card, 0 is no routine
+    u8 step;   // the one playing, or to open next
+    u8 is_on;  // this match was opened by the routine
+    RoutineStep steps[ROUTINE_MAX];
+} Routine;
 typedef struct EventVars
 {
     EventDesc *event_desc;                                                                   // event information
@@ -669,6 +690,7 @@ typedef struct EventVars
     evFunction evFunction;      // event specific functions
     ArchiveInfo *event_archive; // event archive header
     DevText *db_console_text;
+    Routine routine; // last, so events built before it still read the fields above
 } EventVars;
 
 // Function prototypes
