@@ -34,3 +34,7 @@ Additional\ ISO\ Files/Start.dol
 
 # Mac files
 .DS_Store
+
+# zekku/build.py
+/out/
+__pycache__/
