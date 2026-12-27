@@ -4838,7 +4838,8 @@ void Record_Update(int ply, RecInputData *input_data, int rec_mode)
                 pad->triggerLeft = 0;
 
                 // trigger float
-                pad->ftriggerRight = ((float)inputs->trigger / 255);
+                // (Melee reads a trigger as full at 140: against 255 a light press was no shield)
+                pad->ftriggerRight = (inputs->trigger >= 140) ? 1 : ((float)inputs->trigger / 140);
                 pad->ftriggerLeft = 0;
             }
             break;
