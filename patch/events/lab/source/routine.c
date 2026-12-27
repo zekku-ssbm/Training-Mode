@@ -75,7 +75,7 @@ void Routine_Think()
             name++;
         while (*name == ' ')
             name++;
-        if (event_vars->Tip_Display(ROUTINE_TIP, "Step %d/%d\n%s", routine->step + 1, routine->num, name))
+        if (event_vars->Tip_Display(ROUTINE_TIP, "%s", name))
             routine_said = 1;
     }
 

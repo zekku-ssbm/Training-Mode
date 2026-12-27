@@ -1,6 +1,9 @@
 // The Lab's character select with a routine on the card: finds its steps and opens the next one,
 // setting what Import > Yes sets. Hold B as the screen comes up to use the screen by hand.
 
+// what zekku looks for in a disc to know it opens routines
+static char routine_build[] = "MLROUTINE1";
+
 #define ROUTINE_WAIT 10 // frames the character select gets to come up
 
 int RoutineCSS_Before(char *a, char *b)
