@@ -72,7 +72,6 @@ static RoutineDisplay routine_displays[] = {
     {"Act OoHitstun", 28, "Act OoHitstun\nFrame"},
 };
 static char *routine_says; // what the drill's display says as a try is over
-static u8 routine_says_within; // right within this many frames
 #define ROUTINE_OSDS "OSDs > "
 void Routine_SetDisplay(char *name, char *value)
 {
@@ -86,7 +85,6 @@ void Routine_SetDisplay(char *name, char *value)
         {
             *bits |= (1 << display->bit);
             routine_says = display->says;
-            routine_says_within = (display->bit == 3) ? 2 : 1; // (out of shield: 2, as the reversals are counted)
         }
         else
             *bits &= ~(1 << display->bit);
@@ -99,7 +97,7 @@ void Routine_CountMessage(int ply, char *format, int number)
 {
     if ((stc_event_vars.routine.is_on == 1) && (routine_says != 0) && (ply == 0) &&
         (strncmp(format, routine_says, strlen(routine_says)) == 0))
-        Routine_Count(number <= routine_says_within);
+        Routine_Count(number <= 1 + routine_drill.late);
     return;
 }
 

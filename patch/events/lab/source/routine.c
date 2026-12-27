@@ -12,6 +12,7 @@ static u8 routine_settle;  // a few frames go by so the stage, the percents and 
 static u8 routine_claimed; // the player is known for this step
 static u8 routine_rested;  // ports seen with nothing pressed: a stick resting off center is nobody
 static u16 routine_cpu_slot;
+static u8 routine_let_go;  // nothing pressed since the step started
 
 int Routine_IsWaiting()
 {
@@ -172,6 +173,14 @@ void Routine_Init()
     return;
 }
 
+// (the D-Pad is nobody's move)
+int Routine_IsMove(HSD_Pad *pad)
+{
+    return (pad->held & ROUTINE_BUTTONS) || (abs(pad->stickX) >= ROUTINE_STICK) || (abs(pad->stickY) >= ROUTINE_STICK) ||
+           (abs(pad->substickX) >= ROUTINE_STICK) || (abs(pad->substickY) >= ROUTINE_STICK) ||
+           (pad->triggerLeft >= ROUTINE_TRIGGER) || (pad->triggerRight >= ROUTINE_TRIGGER);
+}
+
 void Routine_Think()
 {
     Routine *routine = &event_vars->routine;
@@ -186,7 +195,18 @@ void Routine_Think()
     }
 
     // not with the pause menu up
-    if ((routine->state != ROUTINEBOX_WAITING) || (Pause_CheckStatus(1) == 2))
+    if (Pause_CheckStatus(1) == 2)
+        return;
+
+    // a move while your own game still plays up to the moment takes over
+    if ((routine->state == ROUTINEBOX_PLAYING) && (Extra_GetLead() != 0))
+    {
+        if (Routine_IsMove(PadGet(stc_hmn_controller, PADGET_MASTER)) == 0)
+            routine_let_go = 1;
+        else if (routine_let_go)
+            extra_taken = 1;
+    }
+    if (routine->state != ROUTINEBOX_WAITING)
         return;
 
     for (int i = 0; i < 4; i++)
@@ -195,11 +215,7 @@ void Routine_Think()
         if ((pad->status != 0) || (routine_claimed && (i != stc_hmn_controller)))
             continue;
 
-        // the D-Pad is nobody's move
-        int moved = (pad->held & ROUTINE_BUTTONS) || (abs(pad->stickX) >= ROUTINE_STICK) || (abs(pad->stickY) >= ROUTINE_STICK) ||
-                    (abs(pad->substickX) >= ROUTINE_STICK) || (abs(pad->substickY) >= ROUTINE_STICK) ||
-                    (pad->triggerLeft >= ROUTINE_TRIGGER) || (pad->triggerRight >= ROUTINE_TRIGGER);
-        if (moved == 0)
+        if (Routine_IsMove(pad) == 0)
             routine_rested |= 1 << i;
         else if (routine_rested & (1 << i))
         {
@@ -207,6 +223,7 @@ void Routine_Think()
                 Routine_SetPort(i);
             routine_claimed = 1;
             routine->state = ROUTINEBOX_PLAYING;
+            routine_let_go = 0; // (the move that started it takes nothing over)
             Routine_Start();
             break;
         }

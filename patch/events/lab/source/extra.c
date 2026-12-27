@@ -13,7 +13,7 @@ typedef struct ExtraHead
     u16 items;
     u16 is_second; // the player's port came after the other's in the game
     u8 chances[6]; // the CPU's slots', for a random pick; all 0 is as often each
-    u16 x16;
+    u16 lead;      // your own recording plays this many frames before the controller is yours
 } ExtraHead;
 typedef struct ExtraTrack
 {
@@ -96,6 +96,27 @@ void Extra_SetOrder(int is_second)
             GObj_Reorder(0, gobj, gobj->p_link, gobj->p_priority, 0); // to the end of those with its priority
     }
     return;
+}
+
+// Does the player's own recording play this frame, before the controller is his? Until the lead is over, or his first
+// press in it
+static u8 extra_taken; // the controller is his
+int Extra_IsLead(int frame)
+{
+    ExtraHead *head = extra;
+    if ((head == 0) || (head->lead == 0) || extra_taken || (LabOptions_Record[OPTREC_HMNMODE].option_val != 0))
+        return 0;
+    if (frame > head->lead)
+    {
+        extra_taken = 1;
+        return 0;
+    }
+    return 1;
+}
+int Extra_GetLead()
+{
+    ExtraHead *head = extra;
+    return ((head == 0) || extra_taken) ? 0 : head->lead;
 }
 
 // A CPU slot by the file's chances, -1 when it has none
@@ -354,6 +375,7 @@ void Extra_SetAttackCount()
 void Extra_Reset()
 {
     extra_frame = 0;
+    extra_taken = 0;
     Extra_SetAttackCount();
     if (extra == 0)
         return;
@@ -424,7 +446,7 @@ void Extra_Inputs()
         int entry = (stc_padlib[1] + stc_padlib[0] - 1) % stc_padlib[0];
         for (int i = 0; i < 2; i++)
         {
-            int is_played = (i == 0) ? (LabOptions_Record[OPTREC_HMNMODE].option_val == 2) : (LabOptions_Record[OPTREC_CPUMODE].option_val == RECMODE_PLAY);
+            int is_played = (i == 0) ? ((LabOptions_Record[OPTREC_HMNMODE].option_val == 2) || Extra_IsLead(extra_frame)) : (LabOptions_Record[OPTREC_CPUMODE].option_val == RECMODE_PLAY);
             GOBJ *fighter = Fighter_GetGObj(i);
             if (is_played && (fighter != 0))
             {

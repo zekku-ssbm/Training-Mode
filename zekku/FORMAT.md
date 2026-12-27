@@ -84,6 +84,7 @@ A record:
 | 0x06 | u8 | CPU fighter, 0xFF the event's own |
 | 0x07 | u8 | CPU costume |
 | 0x08 | s16 | stage, Melee's external number; -1 the event's own |
+| 0x0A | u8 | frames late that still count as right, where the drill counts a timing |
 | 0x10 | char[32] | the event, by its name in the menu |
 | 0x30 | char[32] | the step's name on screen |
 | 0x50 | 8 x char[40], char[24] | options: where, and the value |
@@ -108,7 +109,7 @@ Head, 24 bytes:
 | 0x0C | u16 | where the items are |
 | 0x0E | u16 | 1: the player's port came after the opponent's in the replay |
 | 0x10 | u8[6] | how often the CPU plays each of its slots when CPU Record Slot is Random; all 0 is as often each |
-| 0x16 | u16 | 0 |
+| 0x16 | u16 | lead: HMN slot 1 plays this many frames before the controller is the player's, or until a press |
 
 Tracks, 28 bytes each, right after the head. Frame 1 is the first after the save state:
 

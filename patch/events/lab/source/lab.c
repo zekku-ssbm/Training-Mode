@@ -4715,6 +4715,9 @@ void Record_Think(GOBJ *rec_gobj)
         int hmn_mode = LabOptions_Record[OPTREC_HMNMODE].option_val;
         if (hmn_mode > 0) // adjust mode
             hmn_mode++;
+        // your own game up to the moment
+        if (Extra_IsLead(event_vars->game_timer - rec_state->frame))
+            hmn_mode = RECMODE_PLAY;
         Record_Update(0, hmn_inputs, hmn_mode);
         // check record mode for CPU
         int cpu_mode = LabOptions_Record[OPTREC_CPUMODE].option_val;

@@ -16,7 +16,8 @@ typedef struct RoutineDrill
     u8 cpu;
     u8 cpu_costume;
     s16 stage;
-    u16 x0a;
+    u8 late; // frames late that are still right, where a drill counts a timing
+    u8 x0b;
     int x0c;
     char event[32];
     char name[32];
