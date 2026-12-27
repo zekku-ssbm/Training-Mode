@@ -4,102 +4,9 @@
 // what zekku looks for in a disc to know it opens routines
 #define ROUTINE_BUILD "MLROUTINE1"
 
+#include "../../../tmdata/source/routine_card.c"
+
 #define ROUTINE_WAIT 10 // frames the character select gets to come up
-
-int RoutineCSS_Before(char *a, char *b)
-{
-    for (int i = 0; i < 32; i++)
-    {
-        if (a[i] != b[i])
-            return (u8)a[i] < (u8)b[i];
-        if (a[i] == 0)
-            break;
-    }
-    return 0;
-}
-
-// Lists the steps on card A in name order
-void RoutineCSS_Read(Routine *routine)
-{
-    s32 memSize, sectorSize;
-    int file = 0;
-
-    routine->num = 0;
-
-    if (CARDProbeEx(0, &memSize, &sectorSize) != CARD_RESULT_READY)
-        return;
-
-    stc_memcard_work->is_done = 0;
-    if (CARDMountAsync(0, stc_memcard_work->work_area, 0, Memcard_RemovedCallback) != CARD_RESULT_READY)
-        return;
-    Memcard_Wait();
-
-    stc_memcard_work->is_done = 0;
-    if (CARDCheckAsync(0, Memcard_RemovedCallback) == CARD_RESULT_READY)
-    {
-        Memcard_Wait();
-
-        void *buffer = calloc(CARD_READ_SIZE);
-        for (int i = 0; i < CARD_MAX_FILE; i++)
-        {
-            CARDStat stat;
-            CARDFileInfo info;
-            char file_name[33];
-
-            if (CARDGetStatus(0, i, &stat) != CARD_RESULT_READY)
-                continue;
-            if ((strncmp(os_info->company, stat.company, sizeof(os_info->company)) != 0) ||
-                (strncmp(os_info->gameName, stat.gameName, sizeof(os_info->gameName)) != 0) ||
-                (strncmp("TMREC", stat.fileName, 5) != 0))
-                continue;
-
-            // counted whether it is a step or not: Record_MemcardLoad counts every recording
-            int this_file = file++;
-
-            memcpy(file_name, stat.fileName, 32);
-            file_name[32] = 0;
-            if (CARDOpen(0, file_name, &info) != CARD_RESULT_READY)
-                continue;
-
-            if (CARDRead(&info, buffer, CARD_READ_SIZE, 0x1E00) == CARD_RESULT_READY)
-            {
-                Memcard_Deobfuscate(buffer, CARD_READ_SIZE);
-                ExportHeader *header = buffer + 0x90;
-
-                if ((header->metadata.version == REC_VERS) &&
-                    (strncmp(ROUTINE_MARK, header->metadata.filename, sizeof(ROUTINE_MARK) - 1) == 0) &&
-                    (routine->num < ROUTINE_MAX) && (this_file < 128))
-                {
-                    // move the later ones down and put it in its place
-                    int at = routine->num;
-                    while ((at > 0) && RoutineCSS_Before(header->metadata.filename, routine->steps[at - 1].name))
-                    {
-                        routine->steps[at] = routine->steps[at - 1];
-                        at--;
-                    }
-
-                    RoutineStep *step = &routine->steps[at];
-                    step->file = this_file;
-                    step->hmn = header->metadata.hmn;
-                    step->hmn_costume = header->metadata.hmn_costume;
-                    step->cpu = header->metadata.cpu;
-                    step->cpu_costume = header->metadata.cpu_costume;
-                    step->stage = header->metadata.stage_external;
-                    memcpy(step->name, header->metadata.filename, sizeof(step->name));
-                    step->name[sizeof(step->name) - 1] = 0;
-                    routine->num++;
-                }
-            }
-            CARDClose(&info);
-        }
-        HSD_Free(buffer);
-    }
-
-    CARDUnmount(0);
-    stc_memcard_work->is_done = 0;
-
-    return;
-}
 
 // Starts the match a step needs. The match before may have left the same fighter's files in memory, already used:
 // they are let go first and read again (the game's own way to empty its preload table: reset, update, wait).
@@ -167,7 +74,7 @@ void RoutineCSS_Init()
 
     routine->build = ROUTINE_BUILD;
     routine->is_on = 0;
-    RoutineCSS_Read(routine);
+    RoutineCard_Read(routine);
     if (routine->num == 0)
         return;
     if (routine->step >= routine->num)

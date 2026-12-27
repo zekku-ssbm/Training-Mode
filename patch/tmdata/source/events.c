@@ -1,5 +1,6 @@
 #include "events.h"
 #include <stdarg.h>
+#include "routine_card.c"
 
 void Event_Init(GOBJ *gobj)
 {
@@ -1549,7 +1550,15 @@ void OnSceneChange()
 
 void OnBoot()
 {
-    // OSReport("hi this is boot\n");
+    // a routine on the card: straight to the Lab, whose character select opens it
+    RoutineCard_Read(&stc_event_vars.routine);
+    if (stc_event_vars.routine.num > 0)
+    {
+        Memcard *memcard = R13_PTR(MEMCARD);
+        memcard->TM_EventPage = 1;
+        memcard->EventBackup.event = 0;
+        Scene_EnterMajor(43);
+    }
     return;
 };
 
@@ -1920,6 +1929,9 @@ int Savestate_Load(Savestate *savestate)
                     Fighter_SetAllHurtboxesNotUpdated(fighter);
                     ActionStateChange(ft_data->stateFrame, ft_data->stateSpeed, -1, fighter, ft_data->state, 0, anim_source);
                     fighter_data->stateBlend = 0;
+
+                    // entering the state set its own speeds: the saved ones again (a dash or a jump under way kept none)
+                    memcpy(&fighter_data->phys, &ft_data->phys, sizeof(fighter_data->phys));
 
                     // restore XRotN rotation
                     s8 XRotN_id = Fighter_BoneLookup(fighter_data, XRotN);
