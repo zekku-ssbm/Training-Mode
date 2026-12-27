@@ -536,7 +536,7 @@ void Routine_OldEnd()
 #define ROUTINE_BAR_FROM 10 // frames held before it shows
 void Routine_BarLine(float from, float to, int color)
 {
-    PRIM *gx = PRIM_NEW(2, 0x001F1306, 0x00003855);
+    PRIM *gx = PRIM_NEW(2, 0x001F1006, 0x00003855); // (a 3 where the 0 is takes the color away from what is there)
     PRIM_DRAW(gx, ROUTINE_BAR_LEFT + (ROUTINE_BAR_WIDTH * from), ROUTINE_BAR_Y, 0, color);
     PRIM_DRAW(gx, ROUTINE_BAR_LEFT + (ROUTINE_BAR_WIDTH * to), ROUTINE_BAR_Y, 0, color);
     PRIM_CLOSE();
@@ -561,7 +561,6 @@ void Routine_BarGX(GOBJ *gobj, int pass)
     }
     else
         return;
-    // (side by side: one over the other does not show)
     Routine_BarLine(0, part, color);
     Routine_BarLine(part, 1, 0x101018ff);
     return;
