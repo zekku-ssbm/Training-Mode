@@ -1,6 +1,6 @@
 # The drills on the page "Drills"
 
-Five events that are not the original's. The code is in `patch/events/drills/source`: `drill.c` is what they share (rounds, the count, the box on screen, placing fighters), and each drill is one file that includes it. `FORMAT.md` says how a routine opens one and sets its options by name.
+Six events that are not the original's. The code is in `patch/events/drills/source`: `drill.c` is what they share (rounds, the count, the box on screen, placing fighters), and each drill is one file that includes it. `FORMAT.md` says how a routine opens one and sets its options by name.
 
 In all of them: the box shows right ones out of tries, how many in a row, and the last try, green or red. A round starts over by itself; D-Pad Left starts it over at once, uncounted. The menu has the options, Reset Count and Help.
 
@@ -11,6 +11,7 @@ In all of them: the box shows right ones out of tries, how many in a row, and th
 | Laser Landing | Fox, Falco | short hop, shoot, fast fall | you landed within the frames set after a laser no higher than set | those frames, that height |
 | Escape a Throw | any | DI the throw, then act | the DI turned it as far as set, you acted in time, and no hit until 20 frames later | degrees and side of the DI, frames until you acted |
 | Float Cancel | Peach | attack out of a low float and land | the attack began in the float, no higher than set, and its hitbox came out | height as the attack began |
+| Dash Dance | any | dash into the opponent's reach, out again and back in | you were outside their attack's reach as it came, and back within the distance set, on your feet, before they were free | frames of their lag left as you got back |
 
 ## Options, by the names a routine sets them with
 
@@ -23,6 +24,7 @@ The first value is the one it opens with. Numbers are as shown.
 | Laser Landing | `Land Within` 0 to 30 frames (5). `Height` 0 to 40 (14). `Opponent` Stand, Crouch, Shield |
 | Escape a Throw | `Forward Throw`, `Back Throw`, `Up Throw`, `Down Throw` On, Off. `Your Percent` 0 to 200 (40). `DI Needed` 0 to 18 degrees (9). `DI` Either Way, Away, In. `Act Within` 0 to 60 frames (10). `Follow-Up` On, Off |
 | Float Cancel | `Height` 0 to 40 (8). `Opponent` Shield, Stand |
+| Dash Dance | `Attack` Forward Smash, Down Smash, Forward Tilt, Random. `Back Within` 0 to 40 (20) |
 
 ## Adding one
 
