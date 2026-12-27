@@ -15,7 +15,6 @@ import subprocess
 import sys
 
 
-
 def u32(b, at):
   return struct.unpack_from('>I', b, at)[0]
 
@@ -105,6 +104,8 @@ def main(build, tree, out):
     for base, _, files in os.walk(extra):
       for n in files:
         rel = os.path.relpath(os.path.join(base, n), extra).replace('\\', '/')
+        if n in ('codes.gct', 'Start.dol'):              # left by a build by hand: ours are used
+          continue
         if n.startswith('Tv') and os.environ.get('ZEKKU_TM_VIDEOS') != '1':
           continue
         add.setdefault(rel, os.path.join(base, n))
@@ -153,4 +154,6 @@ def main(build, tree, out):
 
 
 if __name__ == '__main__':
-  main(*sys.argv[1:4])
+  if len(sys.argv) != 4:
+    raise SystemExit(__doc__)
+  main(*sys.argv[1:])
