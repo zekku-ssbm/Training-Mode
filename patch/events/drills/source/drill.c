@@ -346,7 +346,22 @@ void Drill_Judge(int is_good, char *format, ...)
     }
     Drill_ShowCount();
     Drill_Say(is_good ? &drill_green : &drill_red, what);
-    event_vars->Drill_Count(is_good);
+
+    // the first number of what was said goes with it into the file of tries
+    int number = 0;
+    for (char *at = format; *at != 0; at++)
+    {
+        if ((at[0] == '%') && (at[1] == 'd'))
+        {
+            va_start(args, format);
+            number = va_arg(args, int);
+            va_end(args);
+            break;
+        }
+        else if (at[0] == '%')
+            break;
+    }
+    event_vars->Drill_Try(is_good, number, drill.row, 0);
 
     return;
 }

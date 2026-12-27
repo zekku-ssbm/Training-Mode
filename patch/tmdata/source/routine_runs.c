@@ -20,7 +20,8 @@ enum RUNS_KIND
     RUNS_LCANCEL,
     RUNS_LEDGEDASH,
     RUNS_WAVEDASH,
-    RUNS_EGGS = 5,
+    RUNS_EDGEGUARD,
+    RUNS_EGGS,
     RUNS_SHINE = 7,
     RUNS_AMSAH,
     RUNS_LEDGETECH,
@@ -31,6 +32,11 @@ enum RUNS_KIND
     RUNS_OOHITSTUN,
     RUNS_SDI = 16,
     RUNS_POWERSHIELD,
+    RUNS_TECHCHASE,
+    RUNS_LASER,
+    RUNS_THROW,
+    RUNS_FLOATCANCEL,
+    RUNS_DASHDANCE,
 };
 typedef struct Run
 {
@@ -160,6 +166,12 @@ int Runs_Kind(EventDesc *event)
         {&Combo, RUNS_COMBO},
         {&SDI, RUNS_SDI},
         {&Powershield, RUNS_POWERSHIELD},
+        {&Edgeguard, RUNS_EDGEGUARD},
+        {&TechChase, RUNS_TECHCHASE},
+        {&LaserLanding, RUNS_LASER},
+        {&EscapeThrow, RUNS_THROW},
+        {&FloatCancel, RUNS_FLOATCANCEL},
+        {&DashDance, RUNS_DASHDANCE},
     };
     for (int i = 0; i < sizeof(kinds) / sizeof(kinds[0]); i++)
     {
