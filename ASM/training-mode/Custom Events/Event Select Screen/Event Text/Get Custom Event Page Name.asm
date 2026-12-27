@@ -35,6 +35,10 @@ SpacieTech:
 .string "Spacie Tech"
 .align 2
 
+Drills:
+.string "Drills"
+.align 2
+
 Exit:
 restore
 blr

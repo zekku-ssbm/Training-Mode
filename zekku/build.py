@@ -2,7 +2,7 @@
 
   build.py <tree> <out folder>
 
-The four events, the event menu (TmDt.dat) and codes.gct. The C is compiled
+The events, the event menu (TmDt.dat) and codes.gct. The C is compiled
 here with today's devkitPPC, told to accept the older C the source is
 written in; the tree's own MexTK links it into the .dat files and the tree's
 own gecko assembles the code list.
@@ -19,12 +19,17 @@ FLAGS = ('-MMD -MP -DGEKKO -mogc -mcpu=750 -meabi -mno-longcall -mhard-float -O1
          '-Wno-int-conversion -Wno-incompatible-pointer-types '
          '-Wno-implicit-function-declaration -Wno-implicit-int -Wno-return-mismatch').split()
 LAB = 'patch/events/lab/'
-PARTS = [  # folder, sources, symbol, base .dat, the file on the disc
+PARTS = [  # folder, sources, symbol, base .dat (None: it has no models of its own), the file on the disc
   (LAB, ['lab.c'], 'evFunction', 'labData.dat', 'EvLab.dat'),
   (LAB, ['lab_css.c'], 'cssFunction', 'importData.dat', 'EvLabCSS.dat'),
   ('patch/events/lcancel/', ['lcancel.c'], 'evFunction', 'lclData.dat', 'EvLcl.dat'),
   ('patch/events/ledgedash/', ['ledgedash.c'], 'evFunction', 'ldshData.dat', 'EvLdsh.dat'),
   ('patch/events/wavedash/', ['wavedash.c'], 'evFunction', 'wdshData.dat', 'EvWdsh.dat'),
+  ('patch/events/drills/', ['techchase.c'], 'evFunction', None, 'EvTchs.dat'),
+  ('patch/events/drills/', ['edgeguard.c'], 'evFunction', None, 'EvEdge.dat'),
+  ('patch/events/drills/', ['laserlanding.c'], 'evFunction', None, 'EvLasr.dat'),
+  ('patch/events/drills/', ['escapethrow.c'], 'evFunction', None, 'EvThrw.dat'),
+  ('patch/events/drills/', ['floatcancel.c'], 'evFunction', None, 'EvFlot.dat'),
   ('patch/tmdata/', ['events.c'], 'tmFunction', 'evMenu.dat', 'TmDt.dat'),
 ]
 
@@ -52,8 +57,9 @@ def main(tree, out):
       run([GCC, *FLAGS, '-c', os.path.join(here, 'source', s), '-o', o], here)
       objects.append(o)
     dat = os.path.join(tm, name)
-    shutil.copyfile(os.path.join(here, 'assets', base), dat)
-    log = run([mextk, '-ff', '-i', *objects, '-s', symbol, '-dat', dat,
+    if base:
+      shutil.copyfile(os.path.join(here, 'assets', base), dat)
+    log = run([mextk, '-ff', '-i', *objects, '-s', symbol, '-dat' if base else '-o', dat,
                '-t', os.path.join(tree, 'MexTK', symbol + '.txt'), '-ow',
                '-l', os.path.join(tree, 'MexTK', 'melee.link')], here)
     run([mextk, '-trim', dat], here)
