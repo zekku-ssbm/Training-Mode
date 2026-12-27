@@ -1163,6 +1163,18 @@ static EventPage Spacie_Page = {
     Spacie_Events,
 };
 
+// Events that are not the original's (zekku/FORMAT.md, "Opening a drill"). Listed once there is one
+#define DRILLS_NUM 0
+#if DRILLS_NUM > 0
+static EventDesc *Drills_Events[] = {
+};
+static EventPage Drills_Page = {
+    .name = "Drills",
+    (sizeof(Drills_Events) / 4) - 1,
+    Drills_Events,
+};
+#endif
+
 //////////////////
 /// Page Order ///
 //////////////////
@@ -1171,6 +1183,9 @@ static EventPage **EventPages[] = {
     &Minigames_Page,
     &General_Page,
     &Spacie_Page,
+#if DRILLS_NUM > 0
+    &Drills_Page,
+#endif
 };
 
 ////////////////////////
@@ -1190,6 +1205,7 @@ static EventVars stc_event_vars = {
     .Tip_Display = Tip_Display,
     .Tip_Destroy = Tip_Destroy,
     .savestate = 0,
+    .Drill_Count = Routine_Count,
 };
 static Savestate *stc_savestate;
 static EventDesc *static_eventInfo;

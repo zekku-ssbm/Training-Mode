@@ -145,6 +145,19 @@ void Routine_Say(Routine *routine)
     return;
 }
 
+// A drill's try is over. Any event may call it (event_vars->Drill_Count), in a routine or not
+void Routine_Count(int is_good)
+{
+    Routine *routine = &stc_event_vars.routine;
+    if (routine->is_on == 0)
+        return;
+    if (routine->box.tries[routine->step] < 0xFFFF)
+        routine->box.tries[routine->step]++;
+    if (is_good && (routine->box.goods[routine->step] < 0xFFFF))
+        routine->box.goods[routine->step]++;
+    return;
+}
+
 // Every frame of a match, the paused ones too
 void Routine_Update()
 {

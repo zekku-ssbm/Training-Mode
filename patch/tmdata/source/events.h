@@ -652,23 +652,28 @@ typedef struct evFunction
     void (*Event_Think)(GOBJ *event);
     EventMenu **menu_start;
 } evFunction;
-// A Routine: the recordings on the card whose name starts "ML !", in name order, played one after another.
+// A Routine: the recordings on the card whose name starts "ML !" and the drills in the file ZKROUTINE, by their
+// numbers, played one after another (zekku/FORMAT.md has the files).
 // Kept here, in the file that stays loaded, so it outlives a match.
 #define ROUTINE_MAX 40
 #define ROUTINE_MARK "ML !"
 typedef struct RoutineStep
 {
-    s8 file;         // which TMREC file on the card, counted as Record_MemcardLoad counts them
-    u8 hmn;          // fighters as the recording's header names them
+    s8 file;         // which TMREC file on the card, counted as Record_MemcardLoad counts them; -1 is a drill
+    u8 hmn;          // fighters, 0xFF is the event's own (a drill)
     u8 hmn_costume;  //
     u8 cpu;          //
     u8 cpu_costume;  //
-    u16 stage;       // external stage ID
+    u8 place;        // its number: the order
+    u8 page;         // the event
+    u8 event;        //
+    u8 drill;        // which record of ZKROUTINE, for its options
+    s16 stage;       // external stage ID, -1 is the event's own or the player's pick
     u16 seconds;     // how long it is meant for, 0 is no length: "ML !03,300 Name"
     char name[32];   // without the mark, the number and the seconds
 } RoutineStep;
 // What a program outside reads while the game runs, and where it asks for a step (zekku/FORMAT.md, part 4)
-#define ROUTINE_BOX_VERS 1
+#define ROUTINE_BOX_VERS 2
 enum ROUTINE_BOX_STATE
 {
     ROUTINEBOX_LOADING,
@@ -692,8 +697,9 @@ typedef struct RoutineBox
     u32 taken;                // 0x20, the ask being carried out
     u32 answer;               // 0x24, the ask carried out: its step plays
     u32 frames[ROUTINE_MAX];  // 0x28, played in each step: not waiting, not paused
-    u16 tries[ROUTINE_MAX];   // 0xC8, times the player's first move started each
-} RoutineBox;                 // 0x118
+    u16 tries[ROUTINE_MAX];   // 0xC8, a moment: times the player's first move started it. a drill: times counted
+    u16 goods[ROUTINE_MAX];   // 0x118, a drill: those that were right
+} RoutineBox;                 // 0x168
 typedef struct Routine
 {
     u8 num;     // steps on the card, 0 is no routine
@@ -725,7 +731,8 @@ typedef struct EventVars
     evFunction evFunction;      // event specific functions
     ArchiveInfo *event_archive; // event archive header
     DevText *db_console_text;
-    Routine routine; // last, so events built before it still read the fields above
+    Routine routine; // after the original's, so events built before it still read the fields above
+    void (*Drill_Count)(int is_good); // a drill's try is over: right or not (zekku/FORMAT.md)
 } EventVars;
 
 // Function prototypes
@@ -981,5 +988,6 @@ typedef struct TipMgr
 int Tip_Display(int lifetime, char *fmt, ...);
 void Tip_Destroy(); // 0 = immediately destroy, 1 = force exit
 void Tip_Think(GOBJ *gobj);
+void Routine_Count(int is_good);
 
 #define TIP_TXTJOINT 2

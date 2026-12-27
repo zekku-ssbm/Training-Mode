@@ -70,6 +70,13 @@ void RoutineCard_Name(RoutineStep *step)
     return;
 }
 
+// A recording's header names Zelda and Sheik as each other where it is made for the original's Import, which opens
+// them the wrong way round; this one opens the fighter it is told
+u8 RoutineCard_Fighter(u8 kind)
+{
+    return (kind == 18) ? 19 : (kind == 19) ? 18 : kind;
+}
+
 // Lists the steps on card A in name order
 void RoutineCard_Read(Routine *routine)
 {
@@ -132,9 +139,11 @@ void RoutineCard_Read(Routine *routine)
 
                     RoutineStep *step = &routine->steps[at];
                     step->file = this_file;
-                    step->hmn = header->hmn;
+                    step->page = 1; // the Training Lab
+                    step->event = 0;
+                    step->hmn = RoutineCard_Fighter(header->hmn);
                     step->hmn_costume = header->hmn_costume;
-                    step->cpu = header->cpu;
+                    step->cpu = RoutineCard_Fighter(header->cpu);
                     step->cpu_costume = header->cpu_costume;
                     step->stage = header->stage_external;
                     memcpy(step->name, header->filename, sizeof(step->name));

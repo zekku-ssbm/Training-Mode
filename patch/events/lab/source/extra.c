@@ -308,10 +308,29 @@ void Extra_SetRandall(int frame)
     return;
 }
 
+// Every attack has a number of its own, counted up from the match's start, and a hit with a number already among the
+// fighter's last ten does not wear the move out again. The saved ten have the game's numbers: count on from past them
+static u16 *stc_attack_count = 0x804D6478;
+void Extra_SetAttackCount()
+{
+    for (int i = 0; i < 2; i++)
+    {
+        u16 *stale = Fighter_GetStaleMoveTable(i);
+        for (int j = 0; j < 10; j++)
+        {
+            u16 number = stale[2 + (j * 2) + 1];
+            if ((number >= *stc_attack_count) && (number < 0xFF00))
+                *stc_attack_count = number + 1;
+        }
+    }
+    return;
+}
+
 // The save state was loaded: the stage as it was on its frame
 void Extra_Reset()
 {
     extra_frame = 0;
+    Extra_SetAttackCount();
     if (extra == 0)
         return;
     ExtraTrack *track = Extra_GetTrack();
