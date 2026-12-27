@@ -2044,6 +2044,12 @@ int Savestate_Load(Savestate *savestate)
                         GXColor *shieldColors = R13_PTR(-0x5194);
                         GXColor *shieldColor = &shieldColors[color_index];
                         JOBJ *shieldBone = fighter_data->bones[fighter_data->ftData->modelLookup[0x11]].joint;
+
+                        // the saved bubble's bone is a place in memory, and a file's is none: this fighter's own
+                        // (a hit on a shield held as a file opened stopped the game)
+                        fighter_data->shield_bubble.bone = shieldBone;
+                        if (fighter_data->state == ASID_GUARDREFLECT)
+                            fighter_data->reflect_bubble.bone = shieldBone;
                         int shieldColorParam = (shieldColor->r << 16) | (shieldColor->b << 8) | (shieldColor->g);
                         Effect_SpawnSync(shieldGFX, fighter, shieldBone, shieldColorParam);
 
