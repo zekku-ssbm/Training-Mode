@@ -483,7 +483,7 @@ void Routine_Update()
 
     // the box
     int is_menu = (Pause_CheckStatus(1) == 2);
-    routine_left = is_menu;
+    routine_left = is_menu && (routine_gone == 0);
     if (routine_old != ROUTINEOLD_NONE)
         Routine_OldThink();
     Routine_FindPlayer(routine);
