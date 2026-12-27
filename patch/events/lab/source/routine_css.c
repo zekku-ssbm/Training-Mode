@@ -62,7 +62,7 @@ void RoutineCSS_Think(GOBJ *gobj)
     if (*frames == ROUTINE_WAIT)
     {
         RoutineCSS_Open(&routine->steps[routine->step]);
-        routine->is_on = 1;
+        routine->is_on = 2;
     }
 
     return;

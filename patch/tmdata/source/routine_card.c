@@ -45,6 +45,31 @@ int RoutineCard_Before(char *a, char *b)
     return 0;
 }
 
+// A step's own name and seconds out of its file's: "ML !03,300 Combo" -> Combo, 300
+void RoutineCard_Name(RoutineStep *step)
+{
+    char *from = step->name + sizeof(ROUTINE_MARK) - 1;
+    int seconds = 0;
+
+    while ((*from >= '0') && (*from <= '9'))
+        from++;
+    if (*from == ',')
+    {
+        for (from++; (*from >= '0') && (*from <= '9'); from++)
+            seconds = (seconds * 10) + (*from - '0');
+    }
+    while (*from == ' ')
+        from++;
+
+    char *to = step->name;
+    while (*from != 0)
+        *to++ = *from++;
+    *to = 0;
+    step->seconds = seconds;
+
+    return;
+}
+
 // Lists the steps on card A in name order
 void RoutineCard_Read(Routine *routine)
 {
@@ -121,6 +146,9 @@ void RoutineCard_Read(Routine *routine)
         }
         HSD_Free(buffer);
     }
+
+    for (int i = 0; i < routine->num; i++)
+        RoutineCard_Name(&routine->steps[i]);
 
     CARDUnmount(0);
     stc_memcard_work->is_done = 0;

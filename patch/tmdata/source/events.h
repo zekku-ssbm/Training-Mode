@@ -664,16 +664,49 @@ typedef struct RoutineStep
     u8 cpu;          //
     u8 cpu_costume;  //
     u16 stage;       // external stage ID
-    char name[32];   //
+    u16 seconds;     // how long it is meant for, 0 is no length: "ML !03,300 Name"
+    char name[32];   // without the mark, the number and the seconds
 } RoutineStep;
+// What a program outside reads while the game runs, and where it asks for a step (zekku/FORMAT.md, part 4)
+#define ROUTINE_BOX_VERS 1
+enum ROUTINE_BOX_STATE
+{
+    ROUTINEBOX_LOADING,
+    ROUTINEBOX_WAITING, // for the player's first move
+    ROUTINEBOX_PLAYING,
+    ROUTINEBOX_WATCHING, // the recording's other line
+    ROUTINEBOX_MENU,     // the pause menu is up
+};
+typedef struct RoutineBox
+{
+    char magic[8];            // 0x0, "MLROUBOX", put together as the game runs so that no file holds it
+    struct RoutineBox *self;  // 0x8, a copy of these bytes elsewhere has another address
+    u32 beat;                 // 0xC, one more each frame of a step, paused or not
+    u8 version;               // 0x10
+    u8 num;                   // 0x11, steps
+    u8 step;                  // 0x12
+    u8 state;                 // 0x13
+    u32 moves;                // 0x14, times the step changed
+    u32 ask;                  // 0x18, written outside, last: another number than answer is "go to step ask_step"
+    u32 ask_step;             // 0x1C, written outside
+    u32 taken;                // 0x20, the ask being carried out
+    u32 answer;               // 0x24, the ask carried out: its step plays
+    u32 frames[ROUTINE_MAX];  // 0x28, played in each step: not waiting, not paused
+    u16 tries[ROUTINE_MAX];   // 0xC8, times the player's first move started each
+} RoutineBox;                 // 0x118
 typedef struct Routine
 {
-    u8 num;    // steps on the card, 0 is no routine
-    u8 step;   // the one playing, or to open next
-    u8 is_on;  // this match was opened by the routine
-    u8 port;   // who plays: a controller port + 1, 0 until somebody does
+    u8 num;     // steps on the card, 0 is no routine
+    u8 step;    // the one playing, or to open next
+    u8 is_on;   // this match was opened by the routine
+    u8 port;    // who plays: a controller port + 1, 0 until somebody does
+    u8 state;   // ROUTINE_BOX_STATE as the event has it: waiting, playing or watching
+    u8 has_line; // the step's recording has another line to watch
     char *build; // the build's name for itself, kept in the file for zekku to find
+    int (*Load)(RoutineStep *from, RoutineStep *to); // the event's own way to another step without leaving the match
+    void (*Tap)(int button); // the event's answer to a tap of the D-Pad before the first move, 0 for none
     RoutineStep steps[ROUTINE_MAX];
+    RoutineBox box;
 } Routine;
 typedef struct EventVars
 {

@@ -1,48 +1,21 @@
-// A routine in the Lab: hold D-Pad Up for the next step, D-Pad Down for the one before. A step never ends by
-// itself. The same fighters on the same stage load in place; anything else goes through the character select,
-// which opens the step by itself (routine_css.c).
+// A routine's step in the Lab (tmdata/source/routine.c does the rest): it waits frozen until somebody moves, and
+// whoever does, on any port, plays it and every restart of it. A tap of D-Pad Down while it waits plays your own
+// recording once, a tap of D-Pad Up the other line the file carries. Another step of the same fighters on the same
+// stage loads in place.
 
-#define ROUTINE_HOLD 60          // frames held
-#define ROUTINE_TIP (4 * 60)     // frames a step's name is up
-
-// the event mode's scenes, as the Add SSS To Event Match Scene List code leaves them
-static MinorScene **stc_event_scenes = 0x803DB010;
-static u8 *stc_minor_next = 0x80479D35;
-static void *stc_match_decide;
-
-// a step waits frozen until somebody moves; whoever does, on any port, plays it and every restart of it
 #define ROUTINE_BUTTONS (HSD_BUTTON_A | HSD_BUTTON_B | HSD_BUTTON_X | HSD_BUTTON_Y | HSD_TRIGGER_Z | HSD_TRIGGER_L | HSD_TRIGGER_R)
 #define ROUTINE_STICK 32   // of 80: a move
 #define ROUTINE_TRIGGER 56 // of 140
-enum ROUTINE_STATE
-{
-    ROUTINE_PLAY,
-    ROUTINE_SETTLE, // a few frames go by so the stage, the percents and the arrows are drawn, then the start again
-    ROUTINE_WAIT,
-    ROUTINE_WATCH, // the other line the file carries (HMN slot 2 and the last CPU slot) plays once
-};
-static u8 routine_state;
 #define ROUTINE_OPENING 45 // frames a match's first step runs before it waits
 #define ROUTINE_RESTART 3
-static u8 routine_settle;
+static u8 routine_settle;  // a few frames go by so the stage, the percents and the arrows are drawn, then the start again
 static u8 routine_claimed; // the player is known for this step
 static u8 routine_rested;  // ports seen with nothing pressed: a stick resting off center is nobody
-static u8 routine_hold;
-static int routine_held;
-static u8 routine_said;
 static u16 routine_cpu_slot;
-
-// After the match: back to the character select instead of out of event mode. Runs while this file is still loaded.
-void Routine_Decide(MinorScene *minor)
-{
-    (*stc_event_scenes)[1].minor_decide = stc_match_decide;
-    *stc_minor_next = 0 + 1;
-    return;
-}
 
 int Routine_IsWaiting()
 {
-    return routine_state == ROUTINE_WAIT;
+    return (event_vars->routine.is_on == 1) && (event_vars->routine.state == ROUTINEBOX_WAITING);
 }
 
 // The last CPU slot in use when the file carries another line (HMN slot 2 in use), else -1
@@ -93,25 +66,31 @@ void Routine_SetPort(int port)
 // Back at the start of the step
 void Routine_Again()
 {
-    if (event_vars->routine.is_on == 0)
+    Routine *routine = &event_vars->routine;
+    if (routine->is_on == 0)
         return;
 
-    if (routine_state == ROUTINE_WATCH)
+    if (routine->state == ROUTINEBOX_WATCHING)
     {
         LabOptions_Record[OPTREC_HMNMODE].option_val = 0;
         LabOptions_Record[OPTREC_HMNSLOT].option_val = 1;
         LabOptions_Record[OPTREC_CPUSLOT].option_val = routine_cpu_slot;
     }
-    routine_state = ROUTINE_SETTLE;
+    routine->state = ROUTINEBOX_LOADING;
     routine_settle = ROUTINE_RESTART;
     routine_rested = 0;
 
     return;
 }
 
-void Routine_Watch()
+// D-Pad Down: what you did against what they did (the first slots). D-Pad Up: the other line, both its sides
+void Routine_Watch(int button)
 {
-    int slot = Routine_LineSlot();
+    int slot = 0;
+    if (button == HSD_BUTTON_DPAD_UP)
+        slot = Routine_LineSlot();
+    else if (rec_data.hmn_inputs[0]->num == 0)
+        slot = -1;
     if (slot == -1)
     {
         SFX_PlayCommon(3);
@@ -119,65 +98,65 @@ void Routine_Watch()
     }
     routine_cpu_slot = LabOptions_Record[OPTREC_CPUSLOT].option_val;
     LabOptions_Record[OPTREC_HMNMODE].option_val = 2;
-    LabOptions_Record[OPTREC_HMNSLOT].option_val = 2;
+    LabOptions_Record[OPTREC_HMNSLOT].option_val = (button == HSD_BUTTON_DPAD_UP) ? 2 : 1;
     LabOptions_Record[OPTREC_CPUSLOT].option_val = slot + 1;
-    routine_state = ROUTINE_WATCH;
+    event_vars->routine.state = ROUTINEBOX_WATCHING;
     SFX_PlayCommon(1);
 
+    return;
+}
+
+// The pause menu at its first page (Record_MemcardLoad opens the Recording page from there, and leaves it open)
+void Routine_MainMenu()
+{
+    MenuData *menu_data = event_vars->menu_gobj->userdata;
+    LabMenu_Main.state = EMSTATE_FOCUS;
+    menu_data->currMenu = &LabMenu_Main;
     return;
 }
 
 // A step opens
-void Routine_Init()
+void Routine_Open(int settle)
 {
-    routine_hold = 0;
-    routine_said = 0;
+    Routine *routine = &event_vars->routine;
     routine_claimed = 0;
-    routine_state = ROUTINE_PLAY;
-    if (event_vars->routine.is_on == 1)
-    {
-        if (event_vars->routine.port != 0)
-            Routine_SetPort(event_vars->routine.port - 1);
-        Routine_Again();
-        routine_settle = ROUTINE_OPENING;
-    }
+    Routine_MainMenu();
+    if (routine->port != 0)
+        Routine_SetPort(routine->port - 1);
+    routine->state = ROUTINEBOX_PLAYING;
+    Routine_Again();
+    routine_settle = settle;
+    routine->has_line = (Routine_LineSlot() != -1);
     return;
 }
 
-void Routine_Go(int to)
+// Another step without leaving the match
+int Routine_Load(RoutineStep *from, RoutineStep *step)
 {
     Routine *routine = &event_vars->routine;
-    RoutineStep *from = &routine->steps[routine->step];
-    RoutineStep *step = &routine->steps[to];
 
-    routine->step = to;
-    if (routine_state == ROUTINE_WATCH)
+    if ((from->hmn != step->hmn) || (from->hmn_costume != step->hmn_costume) || (from->cpu != step->cpu) ||
+        (from->cpu_costume != step->cpu_costume) || (from->stage != step->stage))
+        return 0;
+
+    if (routine->state == ROUTINEBOX_WATCHING)
         Routine_Again();
-    routine_state = ROUTINE_PLAY;
-    SFX_PlayCommon(1);
 
-    if ((from->hmn == step->hmn) && (from->hmn_costume == step->hmn_costume) &&
-        (from->cpu == step->cpu) && (from->cpu_costume == step->cpu_costume) && (from->stage == step->stage))
-    {
-        // Record_MemcardLoad opens the Recording menu from the main one
-        MenuData *menu_data = event_vars->menu_gobj->userdata;
-        LabMenu_Main.state = EMSTATE_FOCUS;
-        menu_data->currMenu = &LabMenu_Main;
+    Routine_MainMenu();
+    Record_MemcardLoad(0, step->file);
+    Routine_Open(ROUTINE_RESTART);
 
-        event_vars->Tip_Destroy();
-        Record_MemcardLoad(0, step->file);
-        Routine_Init();
-    }
-    else
-    {
-        MinorScene *match = &(*stc_event_scenes)[1];
-        stc_match_decide = match->minor_decide;
-        match->minor_decide = Routine_Decide;
-        HSD_Update *update = HSD_UPDATE;
-        update->pause_develop = 0;
-        Lab_Exit(0);
-    }
+    return 1;
+}
 
+void Routine_Init()
+{
+    Routine *routine = &event_vars->routine;
+    if (routine->is_on == 0)
+        return;
+    routine->Load = Routine_Load;
+    routine->Tap = Routine_Watch;
+    Routine_Open(ROUTINE_OPENING);
     return;
 }
 
@@ -188,78 +167,36 @@ void Routine_Think()
     if (routine->is_on == 0)
         return;
 
-    // the step's name, without the mark and its number
-    if (routine_said == 0)
-    {
-        char *name = routine->steps[routine->step].name + sizeof(ROUTINE_MARK) - 1;
-        while ((*name >= '0') && (*name <= '9'))
-            name++;
-        while (*name == ' ')
-            name++;
-        if (event_vars->Tip_Display(ROUTINE_TIP, "%s", name))
-            routine_said = 1;
-    }
-
-    if ((routine_state == ROUTINE_SETTLE) && (--routine_settle == 0))
+    if ((routine->state == ROUTINEBOX_LOADING) && (--routine_settle == 0))
     {
         event_vars->Savestate_Load(rec_state);
-        routine_state = ROUTINE_WAIT;
+        routine->state = ROUTINEBOX_WAITING;
     }
 
     // not with the pause menu up
-    if (Pause_CheckStatus(1) == 2)
-    {
-        routine_hold = 0;
+    if ((routine->state != ROUTINEBOX_WAITING) || (Pause_CheckStatus(1) == 2))
         return;
-    }
 
-    int held = 0;
     for (int i = 0; i < 4; i++)
     {
         HSD_Pad *pad = PadGet(i, PADGET_MASTER);
         if ((pad->status != 0) || (routine_claimed && (i != stc_hmn_controller)))
             continue;
 
-        int buttons = pad->held & 0x1FFF;
-        int moved = (buttons & ROUTINE_BUTTONS) || (abs(pad->stickX) >= ROUTINE_STICK) || (abs(pad->stickY) >= ROUTINE_STICK) ||
+        // the D-Pad is nobody's move
+        int moved = (pad->held & ROUTINE_BUTTONS) || (abs(pad->stickX) >= ROUTINE_STICK) || (abs(pad->stickY) >= ROUTINE_STICK) ||
                     (abs(pad->substickX) >= ROUTINE_STICK) || (abs(pad->substickY) >= ROUTINE_STICK) ||
                     (pad->triggerLeft >= ROUTINE_TRIGGER) || (pad->triggerRight >= ROUTINE_TRIGGER);
-
-        // the D-Pad is nobody's move
-        if ((buttons == HSD_BUTTON_DPAD_UP) || (buttons == HSD_BUTTON_DPAD_DOWN))
-            held = buttons;
-
         if (moved == 0)
             routine_rested |= 1 << i;
-        else if ((routine_state == ROUTINE_WAIT) && (routine_rested & (1 << i)))
+        else if (routine_rested & (1 << i))
         {
             if ((routine_claimed == 0) && (i != stc_hmn_controller))
                 Routine_SetPort(i);
             routine_claimed = 1;
-            routine_state = ROUTINE_PLAY;
+            routine->state = ROUTINEBOX_PLAYING;
             break;
         }
-    }
-
-    // a tap of D-Pad Up before you move: the other line, once
-    if ((held == 0) && (routine_held == HSD_BUTTON_DPAD_UP) && (routine_hold > 0) && (routine_hold < ROUTINE_HOLD / 2) &&
-        (routine_state == ROUTINE_WAIT))
-        Routine_Watch();
-
-    if (held != routine_held)
-        routine_hold = 0;
-    routine_held = held;
-    if (held == 0)
-        return;
-    if (routine_hold <= ROUTINE_HOLD)
-        routine_hold++;
-    if (routine_hold == ROUTINE_HOLD)
-    {
-        int to = routine->step + ((held == HSD_BUTTON_DPAD_UP) ? 1 : -1);
-        if ((to >= 0) && (to < routine->num))
-            Routine_Go(to);
-        else
-            SFX_PlayCommon(3);
     }
 
     return;

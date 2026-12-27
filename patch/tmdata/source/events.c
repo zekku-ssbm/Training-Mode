@@ -1422,6 +1422,8 @@ void EventLoad()
     if (event_desc->disable_hazards == 1)
         Hazards_Disable();
 
+    Routine_MatchStart();
+
     // Run this event's init function
     if (evFunction->Event_Init != 0)
     {
@@ -1456,13 +1458,6 @@ void EventUpdate()
         EventMenu_Update(menu_gobj);
     }
 
-    // a step's name still comes and goes while the step waits for its player
-    HSD_Update *update = HSD_UPDATE;
-    if ((stc_event_vars.routine.is_on == 1) && (update->pause_develop == 1))
-    {
-        Tip_Think(0);
-    }
-
     // run custom event update function
     if (evFunction->Event_Update != 0)
     {
@@ -1471,8 +1466,13 @@ void EventUpdate()
     else
         Develop_UpdateMatchHotkeys();
 
+    // a routine: next and back, its names and its time
+    Routine_Update();
+
     return;
 }
+
+#include "routine.c"
 
 //////////////////////
 /// Hook Functions ///
