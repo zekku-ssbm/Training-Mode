@@ -671,6 +671,7 @@ typedef struct Routine
     u8 num;    // steps on the card, 0 is no routine
     u8 step;   // the one playing, or to open next
     u8 is_on;  // this match was opened by the routine
+    char *build; // the build's name for itself, kept in the file for zekku to find
     RoutineStep steps[ROUTINE_MAX];
 } Routine;
 typedef struct EventVars

@@ -2,7 +2,7 @@
 // setting what Import > Yes sets. Hold B as the screen comes up to use the screen by hand.
 
 // what zekku looks for in a disc to know it opens routines
-#define ROUTINE_BUILD "MLROUTINE1\n"
+#define ROUTINE_BUILD "MLROUTINE1"
 
 #define ROUTINE_WAIT 10 // frames the character select gets to come up
 
@@ -165,7 +165,7 @@ void RoutineCSS_Init()
 {
     Routine *routine = &(*event_vars_ptr)->routine;
 
-    OSReport(ROUTINE_BUILD);
+    routine->build = ROUTINE_BUILD;
     routine->is_on = 0;
     RoutineCSS_Read(routine);
     if (routine->num == 0)
