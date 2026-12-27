@@ -63,6 +63,14 @@ void Routine_SetPort(int port)
     return;
 }
 
+// The step's start itself, on the frame it is played from: the frame it was loaded on went by with nobody playing
+void Routine_Start()
+{
+    event_vars->Savestate_Load(rec_state);
+    Extra_Reset();
+    return;
+}
+
 // Back at the start of the step
 void Routine_Again()
 {
@@ -101,6 +109,7 @@ void Routine_Watch(int button)
     LabOptions_Record[OPTREC_HMNSLOT].option_val = (button == HSD_BUTTON_DPAD_UP) ? 2 : 1;
     LabOptions_Record[OPTREC_CPUSLOT].option_val = slot + 1;
     event_vars->routine.state = ROUTINEBOX_WATCHING;
+    Routine_Start();
     SFX_PlayCommon(1);
 
     return;
@@ -169,7 +178,7 @@ void Routine_Think()
 
     if ((routine->state == ROUTINEBOX_LOADING) && (--routine_settle == 0))
     {
-        event_vars->Savestate_Load(rec_state);
+        Routine_Start();
         routine->state = ROUTINEBOX_WAITING;
     }
 
@@ -195,6 +204,7 @@ void Routine_Think()
                 Routine_SetPort(i);
             routine_claimed = 1;
             routine->state = ROUTINEBOX_PLAYING;
+            Routine_Start();
             break;
         }
     }

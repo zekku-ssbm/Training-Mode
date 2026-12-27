@@ -1418,11 +1418,11 @@ void EventLoad()
     stc_savestate->is_exist = 0;
     stc_event_vars.savestate = stc_savestate;
 
+    Routine_MatchStart();
+
     // disable hazards if enabled
     if (event_desc->disable_hazards == 1)
         Hazards_Disable();
-
-    Routine_MatchStart();
 
     // Run this event's init function
     if (evFunction->Event_Init != 0)
@@ -2436,9 +2436,12 @@ void Hazards_Disable()
         GOBJ *shyguy_gobj = Stage_GetMapGObj(3);
         GObj_RemoveProc(shyguy_gobj);
 
-        // remove randall
-        GOBJ *randall_gobj = Stage_GetMapGObj(2);
-        Stage_DestroyMapGObj(randall_gobj);
+        // remove randall, but not from a routine: the Lab puts him where the game had him (its extra.c)
+        if (stc_event_vars.routine.is_on == 0)
+        {
+            GOBJ *randall_gobj = Stage_GetMapGObj(2);
+            Stage_DestroyMapGObj(randall_gobj);
+        }
 
         is_fixwind = 1;
 

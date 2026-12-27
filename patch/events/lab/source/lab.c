@@ -4635,6 +4635,8 @@ void Record_GX(GOBJ *gobj, int pass)
 
     return;
 }
+#include "extra.c"
+
 void Record_Think(GOBJ *rec_gobj)
 {
     // get current hmn recording slot
@@ -4717,6 +4719,7 @@ void Record_Think(GOBJ *rec_gobj)
         // check record mode for CPU
         int cpu_mode = LabOptions_Record[OPTREC_CPUMODE].option_val;
         Record_Update(1, cpu_inputs, cpu_mode);
+        Extra_Inputs();
     }
     /*
     GOBJ *cpu = Fighter_GetGObj(1);
@@ -5234,6 +5237,11 @@ void Record_MemcardLoad(int slot, int file_no)
             LabOptions_Record[OPTREC_CPUSLOT].option_val = menu_settings->cpu_slot;
             LabOptions_Record[OPTREC_LOOP].option_val = menu_settings->loop_inputs;
             LabOptions_Record[OPTREC_AUTOLOAD].option_val = menu_settings->auto_restore;
+
+            // what the file has behind its own data, the settings being the last of it
+            int extra_at = (header->lookup.ofst_menusettings + sizeof(ExportMenuSettings) + 3) & ~3;
+            Extra_Load(transfer_buf + extra_at, file_size - extra_at);
+            Extra_Reset();
 
             // enter recording menu
             MenuData *menu_data = event_vars->menu_gobj->userdata;
@@ -6544,6 +6552,7 @@ void Event_Init(GOBJ *gobj)
 
     // Init Recording
     Record_Init();
+    Extra_Init();
 
     // Init Input Display
     Inputs_Init();
