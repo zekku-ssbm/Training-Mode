@@ -672,7 +672,7 @@ typedef struct RoutineStep
     u16 seconds;     // how long it is meant for, 0 is no length: "ML !03,300 Name"
     char name[32];   // without the mark, the number and the seconds
 } RoutineStep;
-// What a program outside reads while the game runs, and where it asks for a step (zekku/FORMAT.md, part 4)
+// What a program outside reads while the game runs, and where it asks for a step (zekku/FORMAT.md)
 #define ROUTINE_BOX_VERS 2
 enum ROUTINE_BOX_STATE
 {
@@ -989,5 +989,13 @@ int Tip_Display(int lifetime, char *fmt, ...);
 void Tip_Destroy(); // 0 = immediately destroy, 1 = force exit
 void Tip_Think(GOBJ *gobj);
 void Routine_Count(int is_good);
+void Routine_OldEventStart();
+void Routine_CountMessage(int ply, char *format, int number);
+void Routine_SetOptions();
+void Routine_MatchStart();
+void Routine_Update();
+char *GetEventName(int page, int event);
+int GetPageEventNum(int page);
+int GetPageNum();
 
 #define TIP_TXTJOINT 2

@@ -1,6 +1,33 @@
 // Reads a routine's steps off memory card A. Used as the game starts (events.c) and by the Lab's character select.
 
 #define ROUTINE_READ 0x200
+
+// the drills' file (zekku/FORMAT.md)
+#define ROUTINE_FILE "ZKROUTINE"
+#define ROUTINE_FILE_MAGIC 0x5A4B4431 // ZKD1
+#define ROUTINE_OPTIONS 8
+typedef struct RoutineDrill
+{
+    u8 place;
+    u8 option_num;
+    u16 seconds;
+    u8 hmn;
+    u8 hmn_costume;
+    u8 cpu;
+    u8 cpu_costume;
+    s16 stage;
+    u16 x0a;
+    int x0c;
+    char event[32];
+    char name[32];
+    struct
+    {
+        char where[40];
+        char value[24];
+    } options[ROUTINE_OPTIONS];
+} RoutineDrill; // 0x250
+#define ROUTINE_FILE_FIRST 0x20 // where the records begin
+static RoutineDrill routine_drill; // the one that is on
 #define ROUTINE_VERS 1
 
 // the start of a recording's header, as lab.h's ExportHeader has it
@@ -33,18 +60,6 @@ void RoutineCard_Wait()
     return;
 }
 
-int RoutineCard_Before(char *a, char *b)
-{
-    for (int i = 0; i < 32; i++)
-    {
-        if (a[i] != b[i])
-            return (u8)a[i] < (u8)b[i];
-        if (a[i] == 0)
-            break;
-    }
-    return 0;
-}
-
 // A step's own name and seconds out of its file's: "ML !03,300 Combo" -> Combo, 300
 void RoutineCard_Name(RoutineStep *step)
 {
@@ -70,6 +85,109 @@ void RoutineCard_Name(RoutineStep *step)
     return;
 }
 
+// Puts a step among the ones there, by its number
+RoutineStep *RoutineCard_Insert(Routine *routine, int place)
+{
+    if (routine->num == ROUTINE_MAX)
+        return 0;
+    int at = routine->num++;
+    while ((at > 0) && (place < routine->steps[at - 1].place))
+    {
+        routine->steps[at] = routine->steps[at - 1];
+        at--;
+    }
+    memset(&routine->steps[at], 0, sizeof(RoutineStep));
+    routine->steps[at].place = place;
+    return &routine->steps[at];
+}
+
+// The event with this name: 1 and its place in the menu, else 0
+int RoutineCard_FindEvent(char *name, RoutineStep *step)
+{
+    for (int page = 0; page <= GetPageNum(); page++)
+    {
+        for (int event = 0; event <= GetPageEventNum(page); event++)
+        {
+            // (theirs ends in a new line)
+            char *theirs = GetEventName(page, event);
+            int length = strlen(name);
+            if ((strncmp(theirs, name, length) == 0) && ((theirs[length] == '\n') || (theirs[length] == 0)))
+            {
+                step->page = page;
+                step->event = event;
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+
+// Reads part of an open file that need not begin on one of the card's 0x200
+int RoutineCard_ReadAt(CARDFileInfo *info, void *to, int at, int size)
+{
+    int from = at & ~(ROUTINE_READ - 1);
+    int all = ((at + size + ROUTINE_READ - 1) & ~(ROUTINE_READ - 1)) - from;
+    u8 *buffer = calloc(all);
+    int is_read = (CARDRead(info, buffer, all, from) == CARD_RESULT_READY);
+    if (is_read)
+        memcpy(to, buffer + (at - from), size);
+    HSD_Free(buffer);
+    return is_read;
+}
+
+// (the card mounted) record n of the drills' file, or how many it has with n -1
+int RoutineCard_DrillRecord(int n, RoutineDrill *drill)
+{
+    struct
+    {
+        u32 magic;
+        u16 num;
+        u16 size;
+    } head;
+    CARDFileInfo info;
+    int got = 0;
+    if (CARDOpen(0, ROUTINE_FILE, &info) != CARD_RESULT_READY)
+        return 0;
+    if (RoutineCard_ReadAt(&info, &head, 0, sizeof(head)) && (head.magic == ROUTINE_FILE_MAGIC) && (head.size == sizeof(RoutineDrill)))
+    {
+        if (n == -1)
+            got = head.num;
+        else if (n < head.num)
+            got = RoutineCard_ReadAt(&info, drill, ROUTINE_FILE_FIRST + (n * sizeof(RoutineDrill)), sizeof(RoutineDrill));
+    }
+    CARDClose(&info);
+    return got;
+}
+
+void RoutineCard_ReadDrills(Routine *routine)
+{
+    int num = RoutineCard_DrillRecord(-1, 0);
+    RoutineDrill *drill = calloc(sizeof(RoutineDrill));
+    for (int i = 0; (i < num) && (i < ROUTINE_MAX); i++)
+    {
+        RoutineStep found;
+        if ((RoutineCard_DrillRecord(i, drill) == 0) || (RoutineCard_FindEvent(drill->event, &found) == 0))
+            continue;
+        RoutineStep *step = RoutineCard_Insert(routine, drill->place);
+        if (step == 0)
+            break;
+        step->file = -1;
+        step->drill = i;
+        step->page = found.page;
+        step->event = found.event;
+        step->hmn = drill->hmn;
+        step->hmn_costume = drill->hmn_costume;
+        step->cpu = drill->cpu;
+        step->cpu_costume = drill->cpu_costume;
+        step->stage = drill->stage;
+        step->seconds = drill->seconds;
+        memcpy(step->name, drill->name, sizeof(step->name));
+        step->name[sizeof(step->name) - 1] = 0;
+    }
+    HSD_Free(drill);
+    return;
+}
+
 // A recording's header names Zelda and Sheik as each other where it is made for the original's Import, which opens
 // them the wrong way round; this one opens the fighter it is told
 u8 RoutineCard_Fighter(u8 kind)
@@ -77,21 +195,43 @@ u8 RoutineCard_Fighter(u8 kind)
     return (kind == 18) ? 19 : (kind == 19) ? 18 : kind;
 }
 
-// Lists the steps on card A in name order
-void RoutineCard_Read(Routine *routine)
+int RoutineCard_Mount()
 {
     s32 memSize, sectorSize;
+    if (CARDProbeEx(0, &memSize, &sectorSize) != CARD_RESULT_READY)
+        return 0;
+    stc_memcard_work->is_done = 0;
+    if (CARDMountAsync(0, stc_memcard_work->work_area, 0, Memcard_RemovedCallback) != CARD_RESULT_READY)
+        return 0;
+    RoutineCard_Wait();
+    return 1;
+}
+
+// One drill, options and all: 1 when it is there
+int RoutineCard_ReadDrill(int n, RoutineDrill *drill)
+{
+    if (RoutineCard_Mount() == 0)
+        return 0;
+    stc_memcard_work->is_done = 0;
+    int got = 0;
+    if (CARDCheckAsync(0, Memcard_RemovedCallback) == CARD_RESULT_READY)
+    {
+        RoutineCard_Wait();
+        got = RoutineCard_DrillRecord(n, drill);
+    }
+    CARDUnmount(0);
+    stc_memcard_work->is_done = 0;
+    return got;
+}
+
+// Lists the steps on card A by their numbers
+void RoutineCard_Read(Routine *routine)
+{
     int file = 0;
 
     routine->num = 0;
-
-    if (CARDProbeEx(0, &memSize, &sectorSize) != CARD_RESULT_READY)
+    if (RoutineCard_Mount() == 0)
         return;
-
-    stc_memcard_work->is_done = 0;
-    if (CARDMountAsync(0, stc_memcard_work->work_area, 0, Memcard_RemovedCallback) != CARD_RESULT_READY)
-        return;
-    RoutineCard_Wait();
 
     stc_memcard_work->is_done = 0;
     if (CARDCheckAsync(0, Memcard_RemovedCallback) == CARD_RESULT_READY)
@@ -129,15 +269,10 @@ void RoutineCard_Read(Routine *routine)
                     (strncmp(ROUTINE_MARK, header->filename, sizeof(ROUTINE_MARK) - 1) == 0) &&
                     (routine->num < ROUTINE_MAX) && (this_file < 128))
                 {
-                    // move the later ones down and put it in its place
-                    int at = routine->num;
-                    while ((at > 0) && RoutineCard_Before(header->filename, routine->steps[at - 1].name))
-                    {
-                        routine->steps[at] = routine->steps[at - 1];
-                        at--;
-                    }
-
-                    RoutineStep *step = &routine->steps[at];
+                    int place = 0;
+                    for (char *digit = &header->filename[sizeof(ROUTINE_MARK) - 1]; (*digit >= '0') && (*digit <= '9'); digit++)
+                        place = (place * 10) + (*digit - '0');
+                    RoutineStep *step = RoutineCard_Insert(routine, place);
                     step->file = this_file;
                     step->page = 1; // the Training Lab
                     step->event = 0;
@@ -148,16 +283,14 @@ void RoutineCard_Read(Routine *routine)
                     step->stage = header->stage_external;
                     memcpy(step->name, header->filename, sizeof(step->name));
                     step->name[sizeof(step->name) - 1] = 0;
-                    routine->num++;
+                    RoutineCard_Name(step);
                 }
             }
             CARDClose(&info);
         }
         HSD_Free(buffer);
+        RoutineCard_ReadDrills(routine);
     }
-
-    for (int i = 0; i < routine->num; i++)
-        RoutineCard_Name(&routine->steps[i]);
 
     CARDUnmount(0);
     stc_memcard_work->is_done = 0;

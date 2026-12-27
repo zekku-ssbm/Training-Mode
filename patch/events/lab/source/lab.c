@@ -4987,6 +4987,11 @@ void Record_ChangeCPUMode(GOBJ *menu_gobj, int value)
 }
 int Record_GetRandomSlot(RecInputData **input_data)
 {
+    // as often as the file says, where it does
+    int picked = (input_data == rec_data.cpu_inputs) ? Extra_PickSlot() : -1;
+    if (picked != -1)
+        return picked;
+
     // create array of slots in use
     u8 slot_num = 0;
     u8 arr[REC_SLOTS];
@@ -5006,8 +5011,8 @@ int Record_GetRandomSlot(RecInputData **input_data)
         return 0;
     }
 
-    // get random slot in use
-    return arr[(HSD_Randi(slot_num))];
+    // get random slot in use (by the clock: a recording that sets the game's own random seed would pick the same each time)
+    return arr[(u32)OSGetTick() % slot_num];
 }
 int Record_GetCurrFrame()
 {

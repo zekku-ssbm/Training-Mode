@@ -1,4 +1,4 @@
-// What a recording's file carries behind its own data (zekku/FORMAT.md, part 3; a file without it plays as
+// What a recording's file carries behind its own data (zekku/FORMAT.md; a file without it plays as
 // before): the random seed and the controllers' own sticks of every frame, the heights of Fountain of Dreams' side
 // platforms, the items in hand or in the air at the start. All numbers count from the first byte of this data.
 
@@ -12,6 +12,8 @@ typedef struct ExtraHead
     s32 frame; // the replay's frame the save state is on
     u16 items;
     u16 is_second; // the player's port came after the other's in the game
+    u8 chances[6]; // the CPU's slots', for a random pick; all 0 is as often each
+    u16 x16;
 } ExtraHead;
 typedef struct ExtraTrack
 {
@@ -38,6 +40,7 @@ typedef struct ExtraMove
 
 #define EXTRA_RANDALL 1 // ExtraTrack.parts
 #define EXTRA_FOUNTAIN 2
+#define EXTRA_NOCARDINALS 4 // the game was played without the fix that makes a stick at an axis' end 1.0
 typedef struct ExtraItem
 {
     u8 ply; // 0 the player's
@@ -93,6 +96,27 @@ void Extra_SetOrder(int is_second)
             GObj_Reorder(0, gobj, gobj->p_link, gobj->p_priority, 0); // to the end of those with its priority
     }
     return;
+}
+
+// A CPU slot by the file's chances, -1 when it has none
+int Extra_PickSlot()
+{
+    ExtraHead *head = extra;
+    int all = 0;
+    if (head == 0)
+        return -1;
+    for (int i = 0; i < 6; i++)
+        all += head->chances[i];
+    if (all == 0)
+        return -1;
+    int pick = (u32)OSGetTick() % all;
+    for (int i = 0; i < 6; i++)
+    {
+        pick -= head->chances[i];
+        if (pick < 0)
+            return i;
+    }
+    return -1;
 }
 
 ExtraTrack *Extra_GetTrack()
@@ -408,6 +432,7 @@ void Extra_Inputs()
                 u8 *stick = &queue[(entry * 0x30) + (fighter_data->player_controller_number * 0xC) + 2];
                 stick[0] = raw[(i * 2)];
                 stick[1] = raw[(i * 2) + 1];
+                stick[6] = (track->parts & EXTRA_NOCARDINALS) ? 0xCC : 0; // (UCF Store Inputs.asm)
             }
         }
     }
