@@ -3393,7 +3393,7 @@ int Update_CheckPause()
     }
 
     // menu paused
-    else if (LabOptions_General[OPTGEN_FRAME].option_val == 1)
+    else if ((LabOptions_General[OPTGEN_FRAME].option_val == 1) || (Routine_IsWaiting() == 1))
     {
         // check if unpaused
         if (update->pause_develop != 1)
@@ -3423,6 +3423,10 @@ int Update_CheckAdvance()
 
     HSD_Update *update = HSD_UPDATE;
     int isAdvance = 0;
+
+    // waiting for the player: no frame goes by
+    if (Routine_IsWaiting() == 1)
+        return 0;
 
     int controller = Fighter_GetControllerPort(0);
 
@@ -4679,6 +4683,7 @@ void Record_Think(GOBJ *rec_gobj)
                     event_vars->Savestate_Load(rec_state);
                     event_vars->game_timer = rec_state->frame + 1;
                     is_loop = 1;
+                    Routine_Again();
                 }
 
                 // check to loop inputs
@@ -4985,7 +4990,7 @@ int Record_GetRandomSlot(RecInputData **input_data)
     for (int i = 0; i < REC_SLOTS; i++)
     {
         // if this recording slot is in use
-        if (input_data[i]->num != 0)
+        if ((input_data[i]->num != 0) && (Routine_IsLineSlot(input_data, i) == 0))
         {
             arr[slot_num] = i;
             slot_num++;
@@ -5306,7 +5311,7 @@ void Savestates_Update()
     if (Pause_CheckStatus(1) != 2)
     {
         // loop through all humans
-        for (int i = 0; i < 6; i++)
+        for (int i = 0; i < ((event_vars->routine.is_on == 1) ? 1 : 6); i++)
         {
             // check if fighter exists
             GOBJ *fighter = Fighter_GetGObj(i);
@@ -5314,7 +5319,7 @@ void Savestates_Update()
             {
                 // get fighter data
                 FighterData *fighter_data = fighter->userdata;
-                HSD_Pad *pad = PadGet(fighter_data->ply, PADGET_MASTER);
+                HSD_Pad *pad = PadGet((event_vars->routine.is_on == 1) ? stc_hmn_controller : fighter_data->ply, PADGET_MASTER);
 
                 // check for savestate
                 int blacklist = (HSD_BUTTON_DPAD_DOWN | HSD_BUTTON_DPAD_UP | HSD_TRIGGER_Z | HSD_TRIGGER_R | HSD_BUTTON_A | HSD_BUTTON_B | HSD_BUTTON_X | HSD_BUTTON_Y | HSD_BUTTON_START);
@@ -5327,6 +5332,7 @@ void Savestates_Update()
                 {
                     // load state
                     event_vars->Savestate_Load(event_vars->savestate);
+                    Routine_Again();
 
                     // re-roll random slot
                     if (LabOptions_Record[OPTREC_HMNSLOT].option_val == 0)
@@ -6581,6 +6587,9 @@ void Event_Update()
 
     // Check for savestates
     Savestates_Update();
+
+    // a routine: who plays, next and back
+    Routine_Think();
 }
 // Think Function
 void Event_Think(GOBJ *event)
@@ -6593,9 +6602,6 @@ void Event_Think(GOBJ *event)
     GOBJ *cpu = Fighter_GetGObj(1);
     FighterData *cpu_data = cpu->userdata;
     HSD_Pad *pad = PadGet(hmn_data->player_controller_number, PADGET_ENGINE);
-
-    // next and back in a routine
-    Routine_Think();
 
     // update menu's percent
     LabOptions_General[OPTGEN_HMNPCNT].option_val = hmn_data->dmg.percent;
