@@ -204,7 +204,7 @@ What an event does for the routine: when a try is over, `event_vars->Drill_Count
 
 ## 6. The file of tries: MLPRACTICE
 
-Where a card file `MLPRACTICE` (game `GTME`, company `01`, not scrambled) is on card A with room for tries, the game keeps every try and every step's time in it, in a routine and in free practice. It makes no such file itself. A write comes a second after a try but not within three of the last one, every ten seconds of play, as the pause menu opens and as a match ends; nothing is written while the menu is up.
+Where a card file `MLPRACTICE` (game `GTME`, company `01`, not scrambled) is on card A with room for tries, the game keeps every try and every step's time in it, in a routine and in free practice. It makes no such file itself. A write comes a quarter of a second after a try but not within a second of the last one, every ten seconds of play, as the pause menu opens and as a match ends; nothing is written while the menu is up.
 
 It has blocks of 0x2000 bytes: the first, then the tries. In the first:
 
