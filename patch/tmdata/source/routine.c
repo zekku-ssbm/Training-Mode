@@ -99,12 +99,19 @@ void Routine_CountMessage(int ply, char *format, int number)
     if ((ply != 0) || (*stc_scene_major != 43))
         return;
     int is_drill = (stc_event_vars.routine.is_on == 1) && (stc_event_vars.routine.steps[stc_event_vars.routine.step].file == -1);
+    Memcard *memcard = R13_PTR(MEMCARD);
+    EventDesc *event = GetEventDesc(memcard->TM_EventPage, memcard->EventBackup.event);
     int late = number - 1;
+    if ((stc_event_vars.routine.is_on == 1) && (is_drill == 0))
+        return;
     int is_good = (late <= (is_drill ? routine_drill.late : ROUTINE_LATE));
     for (int i = 0; i < sizeof(routine_displays) / sizeof(RoutineDisplay); i++)
     {
         RoutineDisplay *display = &routine_displays[i];
         if ((display->says == 0) || (strncmp(format, display->says, strlen(display->says)) != 0))
+            continue;
+        // (out of shield is Reversal Training's, the others are the Lab's, and none is a recording's)
+        if ((event != ((display->kind == RUNS_REVERSAL) ? &Reversal : &Lab)) && ((is_drill == 0) || (display->says != routine_says)))
             continue;
         if (is_drill && (display->says == routine_says))
             Routine_Tally(is_good);
@@ -390,11 +397,13 @@ void Routine_Count(int is_good)
 // The events from before the C ones count nothing for a routine themselves: what a try is in each, told by the fighters
 enum ROUTINE_OLD
 {
-    ROUTINEOLD_ROW = 1, // the event's own score, what was right in a row, 0 again by a miss
+    ROUTINEOLD_ROW = 1, // every hit that meets you: right when the event's own score, what was right in a row, goes up
     ROUTINEOLD_TECH,  // every hit you take: right when you tech it
     ROUTINEOLD_COMBO, // every combo of yours: right when it kills
     ROUTINEOLD_RUN,   // the event's own time: right when it beats the ones before it in this step
 };
+
+#define ROUTINE_OLDREST 30
 
 int Routine_OldKind(EventDesc *event)
 {
@@ -423,13 +432,28 @@ void Routine_OldThink()
     {
     case (ROUTINEOLD_ROW):
     {
+        static u8 rest;    // frames until another hit is another try
+        static u8 was_hit; // the last frame
+        int is_hit = ((state >= ASID_DAMAGEHI1) && (state <= ASID_DAMAGEFLYROLL)) || (state == ASID_GUARDSETOFF);
+        if (routine_first)
+            rest = was_hit = 0;
+        if (rest > 0)
+            rest--;
         if ((routine_first == 0) && (score > routine_old_was))
         {
-            for (int i = routine_old_was; i < score; i++)
-                Routine_Try(1, i + 1, 0, 0);
+            Routine_Try(1, score, 0, 0);
+            routine_old_open = 0;
+            rest = ROUTINE_OLDREST;
         }
-        else if ((routine_first == 0) && (score == 0) && (routine_old_was > 0))
+        else if (is_hit && (was_hit == 0) && (rest == 0))
+            routine_old_open = ROUTINE_OLDREST;
+        else if ((routine_old_open > 0) && (--routine_old_open == 0))
+        {
+            // (its score did not go up in time)
             Routine_Count(0);
+            rest = ROUTINE_OLDREST;
+        }
+        was_hit = is_hit;
         routine_old_was = score;
         break;
     }
