@@ -51,6 +51,15 @@ SpacieTech:
 .byte KO
 .byte KO
 .align 2
+
+Drills:
+.byte KO
+.byte KO
+.byte KO
+.byte KO
+.byte KO
+.byte KO
+.align 2
 ##########################
 
 SkipPageList:

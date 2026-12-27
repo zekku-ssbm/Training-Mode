@@ -132,6 +132,9 @@ bl	SideBSweetspot
 bl	EscapeSheik
 .long -1
 #######################
+Drills:
+.long -1
+#######################
 
 SkipPageList:
 #Get Page Jump Table

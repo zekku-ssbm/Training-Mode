@@ -38,6 +38,9 @@ GeneralTech:
 SpacieTech:
 .long SpacieTech.NumOfEvents
 .align 2
+Drills:
+.long Drills.NumOfEvents
+.align 2
 
 exit:
 restore

@@ -1163,10 +1163,124 @@ static EventPage Spacie_Page = {
     Spacie_Events,
 };
 
-// Events that are not the original's (zekku/FORMAT.md, "Opening a drill"). Listed once there is one
-#define DRILLS_NUM 0
+// Events that are not the original's (zekku/FORMAT.md, "Opening a drill"; zekku/DRILLS.md says what each teaches).
+// ASM/training-mode/Globals.s has their number and who may play the two that are one fighter's.
+#define DRILLS_NUM 6
+#define DRILL_MATCHDATA                      \
+    {                                        \
+        .timer = MATCH_TIMER_HIDE,           \
+        .matchType = MATCH_MATCHTYPE_TIME,   \
+        .isDisableMusic = true,              \
+        .hideGo = true,                      \
+        .hideReady = true,                   \
+        .isCreateHUD = true,                 \
+        .isDisablePause = true,              \
+        .isHidePauseHUD = true,              \
+        .isShowLRAStart = true,              \
+        .isCheckForLRAStart = true,          \
+        .isShowAnalogStick = true,           \
+        .playerKind = -1,                    \
+        .cpuKind = -1,                       \
+        .stage = -1,                         \
+    }
+static EventMatchData TechChase_MatchData = DRILL_MATCHDATA;
+static EventDesc TechChase = {
+    .eventName = "Tech Chase\n",
+    .eventDescription = "Cover every tech, roll\nand getup.\n",
+    .eventTutorial = "",
+    .eventFile = "EvTchs",
+    .isChooseCPU = true,
+    .isSelectStage = true,
+    .use_savestates = false,
+    .disable_hazards = true,
+    .scoreType = 0,
+    .callbackPriority = 3,
+    .matchData = &TechChase_MatchData,
+    .defaultOSD = 0,
+};
+static EventMatchData Edgeguard_MatchData = DRILL_MATCHDATA;
+static EventDesc Edgeguard = {
+    .eventName = "Edgeguard\n",
+    .eventDescription = "Keep the opponent off\nthe stage and the ledge.\n",
+    .eventTutorial = "",
+    .eventFile = "EvEdge",
+    .isChooseCPU = true,
+    .isSelectStage = true,
+    .use_savestates = false,
+    .disable_hazards = true,
+    .scoreType = 0,
+    .callbackPriority = 3,
+    .matchData = &Edgeguard_MatchData,
+    .defaultOSD = 0,
+};
+static EventMatchData LaserLanding_MatchData = DRILL_MATCHDATA;
+static EventDesc LaserLanding = {
+    .eventName = "Laser Landing\n",
+    .eventDescription = "Fox and Falco: land right after\na low laser.\n",
+    .eventTutorial = "",
+    .eventFile = "EvLasr",
+    .isChooseCPU = true,
+    .isSelectStage = true,
+    .use_savestates = false,
+    .disable_hazards = true,
+    .scoreType = 0,
+    .callbackPriority = 3,
+    .matchData = &LaserLanding_MatchData,
+    .defaultOSD = 0,
+};
+static EventMatchData EscapeThrow_MatchData = DRILL_MATCHDATA;
+static EventDesc EscapeThrow = {
+    .eventName = "Escape a Throw\n",
+    .eventDescription = "DI the throw and get out before\nthe follow-up.\n",
+    .eventTutorial = "",
+    .eventFile = "EvThrw",
+    .isChooseCPU = true,
+    .isSelectStage = true,
+    .use_savestates = false,
+    .disable_hazards = true,
+    .scoreType = 0,
+    .callbackPriority = 3,
+    .matchData = &EscapeThrow_MatchData,
+    .defaultOSD = 0,
+};
+static EventMatchData FloatCancel_MatchData = DRILL_MATCHDATA;
+static EventDesc FloatCancel = {
+    .eventName = "Float Cancel\n",
+    .eventDescription = "Peach: attack out of a low float\nand land without lag.\n",
+    .eventTutorial = "",
+    .eventFile = "EvFlot",
+    .isChooseCPU = true,
+    .isSelectStage = true,
+    .use_savestates = false,
+    .disable_hazards = true,
+    .scoreType = 0,
+    .callbackPriority = 3,
+    .matchData = &FloatCancel_MatchData,
+    .defaultOSD = 0,
+};
+static EventMatchData DashDance_MatchData = DRILL_MATCHDATA;
+static EventDesc DashDance = {
+    .eventName = "Dash Dance\n",
+    .eventDescription = "Make them swing at nothing\nand be back in.\n",
+    .eventTutorial = "",
+    .eventFile = "EvDash",
+    .isChooseCPU = true,
+    .isSelectStage = true,
+    .use_savestates = false,
+    .disable_hazards = true,
+    .scoreType = 0,
+    .callbackPriority = 3,
+    .matchData = &DashDance_MatchData,
+    .defaultOSD = 0,
+};
 #if DRILLS_NUM > 0
 static EventDesc *Drills_Events[] = {
+    &TechChase,
+    &Edgeguard,
+    &LaserLanding,
+    &EscapeThrow,
+    &FloatCancel,
+    &DashDance,
 };
 static EventPage Drills_Page = {
     .name = "Drills",

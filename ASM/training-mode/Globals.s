@@ -8,7 +8,7 @@
 ## Codeset Variables ##
 #######################
 #Number of Pages
-.set NumOfPages,3 -1
+.set NumOfPages,4 -1
 
 #Score Types
 .set KO,0x0
@@ -809,6 +809,12 @@ frame perfect shine or jab SDI!"
 
 #region Event Table Macros
 
+#region Drills Page Data
+#The page's names, fighters and files are in tmdata/source/events.c
+  .set Drills.NumOfEvents,6 -1
+  .set Event_LaserLanding,2
+  .set Event_FloatCancel,4
+#endregion
 #region Event Page Order
 #This macro will change the order of the pages
 #Only thing this macro doesn't affect is Load CSS + Preload CPU + high scores. Must change this manually.
@@ -816,6 +822,7 @@ frame perfect shine or jab SDI!"
 	bl	Minigames
   bl  GeneralTech
   bl  SpacieTech
+  bl  Drills
 .endm
 #endregion
 #region EventAmountPerPage
@@ -829,6 +836,10 @@ GeneralTech:
 .align 2
 SpacieTech:
 .long SpacieTech.NumOfEvents
+.align 2
+
+Drills:
+.long Drills.NumOfEvents
 .align 2
 
 .endm
@@ -869,6 +880,9 @@ SpacieTech:
   Event_SideBSweetspot_Name
   Event_EscapeSheik_Name
 .align 2
+Drills:
+.fill Drills.NumOfEvents +1
+.align 2
 .endm
 #endregion
 #region EventDescriptionStrings
@@ -907,6 +921,9 @@ SpacieTech:
   Event_EscapeSheik_Description
 .align 2
 ########################
+Drills:
+.fill Drills.NumOfEvents +1
+.align 2
 .endm
 #endregion
 #region EventChooseCPU
@@ -1067,6 +1084,17 @@ SpacieTech:
 .align 2
 ############################
 
+Drills:
+  .byte Event_LaserLanding
+  .long Fox_CSSID | Falco_CSSID         #Player Characters
+  .long -1
+  .byte Event_FloatCancel
+  .long Peach_CSSID                     #Player Characters
+  .long -1
+  .byte -1
+.align 2
+############################
+
 .endm
 #endregion
 #region EventHighScores
@@ -1077,6 +1105,7 @@ blrl
 .byte 0
 .byte Minigames.NumOfEvents +1
 .byte Minigames.NumOfEvents + GeneralTech.NumOfEvents +1
+.byte 20 #Drills, past the last of the events above
 .align 2
 
 .endm
@@ -1113,6 +1142,10 @@ Event_LedgetechCounter_Tutorial
 Event_ArmadaShine_Tutorial
 Event_SideBSweetspot_Tutorial
 Event_EscapeSheik_Tutorial
+.align 2
+
+Drills:
+.fill Drills.NumOfEvents +1
 .align 2
 
 .endm
