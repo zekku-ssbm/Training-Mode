@@ -23,6 +23,7 @@ static u8 routine_was;   // the state a frame ago
 static u8 routine_first;   // the match's first frame
 static u8 routine_claimed; // a drill's player is known
 static u16 routine_old_was;
+static u8 routine_powershield;
 static u8 routine_old_open; // a try is under way
 static u8 routine_old;     // what a try is in an event from before the C ones (ROUTINE_OLD, below)
 static u16 routine_old_best;
@@ -351,6 +352,7 @@ void Routine_OldEventStart()
     Routine_MatchStart();
     EventDesc *event = GetEventDesc(memcard->TM_EventPage, memcard->EventBackup.event);
     routine_old = Routine_OldKind(event);
+    routine_powershield = (event == &Powershield);
     routine_old_was = 0;
     routine_old_open = 0;
     if (stc_event_vars.routine.is_on == 1)
@@ -432,6 +434,14 @@ void Routine_OldThink()
     {
     case (ROUTINEOLD_ROW):
     {
+        // Powershield Training's own score waits for a flag that nothing sets: a shot sent back is another one, the
+        // frames the shield may be left at once, from 0
+        static int was_back;
+        int is_back = *(int *)((u8 *)hmn->userdata + 0x235C);
+        if ((routine_powershield == 1) && (state == ASID_GUARDREFLECT) && (is_back > 0) && (was_back == 0))
+            *(int *)((u8 *)hmn->userdata + 0x2368) = 1;
+        was_back = (state == ASID_GUARDREFLECT) ? is_back : 0;
+
         static u8 rest;    // frames until another hit is another try
         static u8 was_hit; // the last frame
         int is_hit = ((state >= ASID_DAMAGEHI1) && (state <= ASID_DAMAGEFLYROLL)) || (state == ASID_GUARDSETOFF);

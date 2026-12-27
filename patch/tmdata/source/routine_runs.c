@@ -12,6 +12,7 @@
 #define RUNS_RING 0x1120
 #define RUNS_NEW 32              // tries waiting to be written
 #define RUNS_QUIET 60            // frames after a try
+#define RUNS_APART (5 * 60)      // and between two writes: Dolphin puts a card on disk only after a quiet moment
 #define RUNS_EVERY (10 * 60)     // frames between writes that only have time played
 enum RUNS_KIND
 {
@@ -105,7 +106,8 @@ static volatile s32 runs_result; // and how it went
 static u8 runs_new_num;
 static u8 runs_writing; // how many of them are in this write
 static u8 runs_is_dirty; // time played that is not written
-static u16 runs_wait;
+static u16 runs_wait;  // frames since a try or a write
+static u16 runs_apart; // since a write
 static u32 runs_writes;
 static RunsRing runs_ring;
 static CARDFileInfo runs_file;
@@ -190,7 +192,8 @@ void Runs_Add(int kind, int is_good, int v0, int v1, int v2)
     run->v0 = v0;
     run->v1 = v1;
     run->v2 = v2;
-    runs_wait = 0;
+    if (runs_new_num == 1)
+        runs_wait = 0; // (the first that waits: more of them do not put it off)
     return;
 }
 
@@ -235,6 +238,7 @@ void Runs_Stop()
     CARDUnmount(0);
     runs_state = RUNSTATE_IDLE;
     runs_wait = 0;
+    runs_apart = 0;
     return;
 }
 
@@ -376,9 +380,11 @@ void Runs_Update(int is_playing, int is_menu)
     }
     if (runs_wait < 0xFFFF)
         runs_wait++;
+    if (runs_apart < 0xFFFF)
+        runs_apart++;
     if (is_menu && (is_first == 0))
         return;
-    if ((runs_new_num > 0) ? (is_first || (runs_wait >= RUNS_QUIET) || (runs_new_num >= RUNS_NEW / 2))
+    if ((runs_new_num > 0) ? (is_first || (((runs_wait >= RUNS_QUIET) || (runs_new_num >= RUNS_NEW / 2)) && (runs_apart >= RUNS_APART)))
                            : (runs_is_dirty && (is_first || (runs_wait >= RUNS_EVERY))))
         Runs_Begin();
     return;
