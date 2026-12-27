@@ -12,7 +12,7 @@
 #define RUNS_RING 0x1120
 #define RUNS_NEW 32              // tries waiting to be written
 #define RUNS_QUIET 60            // frames after a try
-#define RUNS_APART (5 * 60)      // and between two writes: Dolphin puts a card on disk only after a quiet moment
+#define RUNS_APART (3 * 60)      // and between two writes: Dolphin puts a card on disk only after a quiet moment
 #define RUNS_EVERY (10 * 60)     // frames between writes that only have time played
 enum RUNS_KIND
 {

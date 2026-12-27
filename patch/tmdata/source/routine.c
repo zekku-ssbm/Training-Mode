@@ -434,13 +434,15 @@ void Routine_OldThink()
     {
     case (ROUTINEOLD_ROW):
     {
-        // Powershield Training's own score waits for a flag that nothing sets: a shot sent back is another one, the
-        // frames the shield may be left at once, from 0
-        static int was_back;
-        int is_back = *(int *)((u8 *)hmn->userdata + 0x235C);
-        if ((routine_powershield == 1) && (state == ASID_GUARDREFLECT) && (is_back > 0) && (was_back == 0))
+        // Powershield Training's own score waits for a flag that nothing sets. A shot sent back is yours from then on
+        static u8 shots_were;
+        int shots = 0;
+        GOBJ **gobj_list = R13_PTR(GOBJLIST);
+        for (GOBJ *item = gobj_list[9]; item != 0; item = item->next)
+            shots += ((void *)((ItemData *)item->userdata)->fighter == hmn);
+        if (routine_powershield && (state == ASID_GUARDREFLECT) && (shots > shots_were))
             *(int *)((u8 *)hmn->userdata + 0x2368) = 1;
-        was_back = (state == ASID_GUARDREFLECT) ? is_back : 0;
+        shots_were = shots;
 
         static u8 rest;    // frames until another hit is another try
         static u8 was_hit; // the last frame
@@ -532,11 +534,11 @@ void Routine_OldEnd()
 #define ROUTINE_BAR_WIDTH 18.2
 #define ROUTINE_BAR_Y 11.7
 #define ROUTINE_BAR_FROM 10 // frames held before it shows
-void Routine_BarLine(float part, float z, int width, int color)
+void Routine_BarLine(float from, float to, int color)
 {
-    PRIM *gx = PRIM_NEW(2, 0x001F1306, (width << 8) | 0x55);
-    PRIM_DRAW(gx, ROUTINE_BAR_LEFT, ROUTINE_BAR_Y, z, color);
-    PRIM_DRAW(gx, ROUTINE_BAR_LEFT + (ROUTINE_BAR_WIDTH * part), ROUTINE_BAR_Y, z, color);
+    PRIM *gx = PRIM_NEW(2, 0x001F1306, 0x00003855);
+    PRIM_DRAW(gx, ROUTINE_BAR_LEFT + (ROUTINE_BAR_WIDTH * from), ROUTINE_BAR_Y, 0, color);
+    PRIM_DRAW(gx, ROUTINE_BAR_LEFT + (ROUTINE_BAR_WIDTH * to), ROUTINE_BAR_Y, 0, color);
     PRIM_CLOSE();
     return;
 }
@@ -559,8 +561,9 @@ void Routine_BarGX(GOBJ *gobj, int pass)
     }
     else
         return;
-    Routine_BarLine(1, 0.1, 0x40, 0x000000ff);
-    Routine_BarLine(part, 0.2, 0x28, color);
+    // (side by side: one over the other does not show)
+    Routine_BarLine(0, part, color);
+    Routine_BarLine(part, 1, 0x101018ff);
     return;
 }
 
