@@ -6708,6 +6708,10 @@ ComboTrainingDecideStickAngle_SurvivalDI_GetXY:
 bl	ComboTrainingDecideStickAngle_ConvertAngle
 stb	r3,0x1A8C(r29)
 stb	r4,0x1A8D(r29)
+li	r3,1
+bl	ComboTrainingSetBackThrowX
+cmpwi	r3,0
+bne	ComboTrainingDecideStickAngleExit
 bl	ComboTrainingGetDIDirection
 #mulli	r3,r3,-1		#Negate This Value
 lbz	r4,0x1A8C(r29)
@@ -6759,6 +6763,12 @@ ComboTrainingDecideStickAngle_ComboDI_GetXY:
 bl	ComboTrainingDecideStickAngle_ConvertAngle
 stb	r3,0x1A8C(r29)
 stb	r4,0x1A8D(r29)
+
+#Back throws
+li	r3,-1
+bl	ComboTrainingSetBackThrowX
+cmpwi	r3,0
+bne	ComboTrainingDecideStickAngleExit
 
 #If In a Throw, Always DI The Direction Of The Angle (which is left in r3)
 bl	ComboTrainingCheckForThrowAngle
@@ -6965,6 +6975,33 @@ lwz	r0,0x10(r29)
 cmpwi	r0,0x110		#ThrownFB
 bnelr
 fneg	f2,f2
+blr
+
+####################################################
+
+#A back throw goes behind where he faced as it began. That is the way the CPU faces: he turns around at some point,
+#each fighter at another. Survival DI (r3 = 1) goes against it, Combo DI (r3 = -1) along. Out: r3 = 1 when it was one
+ComboTrainingSetBackThrowX:
+lwz	r5,0x10(r29)
+cmpwi	r5,0xF0		#ThrownB
+beq	ComboTrainingSetBackThrowX_IsBack
+cmpwi	r5,0x110		#ThrownFB
+beq	ComboTrainingSetBackThrowX_IsBack
+li	r3,0
+blr
+ComboTrainingSetBackThrowX_IsBack:
+lbz	r4,0x1A8C(r29)
+extsb	r4,r4
+srawi	r5,r4,31		#Absolute value
+xor	r4,r4,r5
+sub	r4,r4,r5
+mullw	r4,r4,r3
+lwz	r5,0x2C(r29)		#CPU's facing direction
+srawi	r5,r5,31		#-1 when facing left, else 0
+ori	r5,r5,1
+mullw	r4,r4,r5
+stb	r4,0x1A8C(r29)
+li	r3,1
 blr
 
 ####################################################
