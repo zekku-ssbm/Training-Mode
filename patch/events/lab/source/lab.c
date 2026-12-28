@@ -4712,7 +4712,7 @@ void Record_Think(GOBJ *rec_gobj)
     */
     return;
 }
-// The controller fixes read what the controller sent: the recording's stick, not the controller lying there
+// The controller fixes read what the controller sent: the recording's sticks, not the controller lying there
 void Record_SetSent(int port, RecInputs *inputs)
 {
     static u8 *stc_padlib = 0x804C1F78; // qnum, qread, qwrite, qcount, type, queue
@@ -4721,6 +4721,8 @@ void Record_SetSent(int port, RecInputs *inputs)
     s8 *stick = &queue[(entry * 0x30) + (port * 0xC) + 2];
     stick[0] = inputs->stickX;
     stick[1] = inputs->stickY;
+    stick[2] = inputs->substickX;
+    stick[3] = inputs->substickY;
     return;
 }
 void Record_Update(int ply, RecInputData *input_data, int rec_mode)

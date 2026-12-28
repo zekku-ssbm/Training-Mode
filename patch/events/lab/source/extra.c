@@ -110,7 +110,7 @@ typedef struct FieldsHead
 typedef struct FieldsBytes
 {
     u8 ply; // 0 the player's
-    u8 sub; // 1 Nana, 2 the player's stale moves
+    u8 sub; // 1 Nana, 2 the player's stale moves, 3 the camera, 4 its view of a fighter (ply: and 0x10 for Nana), 5 a C-stick's ends (Extra_SetEnds)
     u16 span_num;
     u16 spans; // FieldsSpan
     u16 data;  // their bytes one after another, compressed as the recording is
@@ -554,6 +554,7 @@ void Fields_SetStage(FieldsHead *fields)
 }
 
 // That save state was loaded: the rest of the fighters, the items and the stage as the game had them
+static u8 *stc_game_camera = 0x80452C68; // Melee's Camera
 void Extra_SetFields(int state)
 {
     FieldsHead *fields = extra_fields[state];
@@ -565,6 +566,20 @@ void Extra_SetFields(int state)
     for (int i = 0; i < fields->num; i++)
     {
         FieldsBytes *this = &these[i];
+        if (this->sub == 5)
+            continue;
+        if (this->sub == 3)
+        {
+            Fields_Put(fields, this, stc_game_camera, 0);
+            continue;
+        }
+        if (this->sub == 4)
+        {
+            GOBJ *seen = Fighter_GetSubcharGObj(this->ply & 0xF, this->ply >> 4);
+            if (seen != 0)
+                Fields_Put(fields, this, ((FighterData *)seen->userdata)->cameraBox, 0);
+            continue;
+        }
         GOBJ *fighter = Fighter_GetSubcharGObj(this->ply, this->sub & 1);
         if ((fighter != 0) && (this->pose != 0))
             Fields_SetPose(fighter, (u8 *)fields + this->pose);
@@ -969,6 +984,35 @@ void Extra_Think(GOBJ *gobj)
 
 // The controllers' own sticks for the controller fixes, which read what the controller sent, and the seed as the first
 // fighter's input is read. After the recordings are put in the pads
+// The controller fix makes a C-stick at an axis' end 1.0 too, and the recording has it at 79 of 80. ply: and which end << 4;
+// its spans are frames after its save state
+void Extra_SetEnds(int ply)
+{
+    HSD_Pad *pad = PadGet(((FighterData *)Fighter_GetGObj(ply)->userdata)->player_controller_number, PADGET_ENGINE);
+    for (int i = 0; i < 2; i++)
+    {
+        FieldsHead *fields = extra_fields[i];
+        if (fields == 0)
+            continue;
+        FieldsBytes *these = (u8 *)fields + sizeof(FieldsHead);
+        int frame = extra_frame - fields->at;
+        for (int j = 0; j < fields->num; j++)
+        {
+            FieldsSpan *spans = (u8 *)fields + these[j].spans;
+            if ((these[j].sub != 5) || ((these[j].ply & 0xF) != ply))
+                continue;
+            for (int k = 0; k < these[j].span_num; k++)
+            {
+                if ((frame < spans[k].at) || (frame >= (spans[k].at + spans[k].size)))
+                    continue;
+                int end = these[j].ply >> 4;
+                pad->fsubstickX = (end == 0) ? 1 : (end == 1) ? -1 : 0;
+                pad->fsubstickY = (end == 2) ? 1 : (end == 3) ? -1 : 0;
+            }
+        }
+    }
+    return;
+}
 void Extra_Inputs()
 {
     if ((extra == 0) || (extra_frame < 1))
@@ -993,6 +1037,7 @@ void Extra_Inputs()
                 stick[0] = raw[(i * 2)];
                 stick[1] = raw[(i * 2) + 1];
                 stick[6] = (track->parts & EXTRA_NOCARDINALS) ? 0xCC : 0; // (UCF Store Inputs.asm)
+                Extra_SetEnds(i);
             }
         }
     }
