@@ -2031,6 +2031,15 @@ int Savestate_Load(Savestate *savestate)
                     thiscoll->joint_6 = joint_6;
                     thiscoll->joint_7 = joint_7;
 
+                    // on the ground the diamond reaches down to the feet; a file has a partner's from a jump, which put
+                    // her that far under the floor
+                    if (fighter_data->phys.air_state == 0)
+                    {
+                        thiscoll->ecbCurr_bot.Y = 0;
+                        thiscoll->ecbCurrCorrect_bot.Y = 0;
+                        thiscoll->ecbPrev_bot.Y = 0;
+                    }
+
                     // restore hitboxes
                     memcpy(&fighter_data->hitbox, &ft_data->hitbox, sizeof(fighter_data->hitbox));                   // copy hitbox
                     memcpy(&fighter_data->throw_hitbox, &ft_data->throw_hitbox, sizeof(fighter_data->throw_hitbox)); // copy hitbox
