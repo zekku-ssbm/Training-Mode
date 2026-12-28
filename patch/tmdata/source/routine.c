@@ -4,6 +4,8 @@
 // player and what it does for a tap (routine->state, Load, Tap); another match goes through the character select,
 // which opens the step by itself (events/lab/source/routine_css.c).
 
+#include "routine_shield.h"
+
 #define ROUTINE_HOLD 60          // frames held
 #define ROUTINE_TAP 30           // shorter than this is a tap
 #define ROUTINE_TIP (4 * 60)     // frames a step's name is up
@@ -27,7 +29,9 @@ static u8 routine_powershield;
 static u8 routine_old_open; // a try is under way
 static u8 routine_old;     // what a try is in an event from before the C ones (ROUTINE_OLD, below)
 static u16 routine_old_best;
+static ShieldTry routine_shield; // Attack On Shield's
 #define ROUTINEOLD_NONE 0
+#define ROUTINE_OLDREST 30
 
 // After a step's match: back to the character select, which opens the step that is on - the next one, or the same again
 // when the event ended by itself (its time was up). Left by the pause menu, it is the player's: out, as always
@@ -128,6 +132,46 @@ void Routine_CountMessage(int ply, char *format, int number)
     return;
 }
 
+// An option of an event from before the C ones, by the title of its window and one of the choices in it. Its menu is an
+// object of its own: how many choices each window has, all their names one after another, and which is on
+static u8 routine_is_old;    // this match's event is one
+static u8 routine_old_unset; // frames the event has left to come up and take its options
+int Routine_IsRAM(void *at)
+{
+    return ((u32)at >= 0x80000000) && ((u32)at < 0x81800000);
+}
+char *Routine_NextName(char *name)
+{
+    return name + ((strlen(name) + 4) & ~3);
+}
+int Routine_SetOldOption(char *where, char *value)
+{
+    GOBJ **gobj_list = R13_PTR(GOBJLIST);
+    for (GOBJ *gobj = gobj_list[0]; gobj != 0; gobj = gobj->next)
+    {
+        u8 **data = gobj->userdata;
+        if ((gobj->entity_class != 6) || (Routine_IsRAM(data) == 0) || (Routine_IsRAM(data[0]) == 0) || (Routine_IsRAM(data[1]) == 0))
+            continue;
+        u8 *counts = data[0]; // the last window's number, then each one's last choice
+        char *name = data[1];
+        for (int i = 0; (counts[0] < 8) && (i <= counts[0]); i++)
+        {
+            int is_it = (strcmp(name, where) == 0);
+            name = Routine_NextName(name);
+            for (int j = 0; j <= counts[1 + i]; j++)
+            {
+                if (is_it && (strcmp(name, value) == 0))
+                {
+                    ((u8 *)data)[0x8 + 0x2 + i] = j;
+                    return 1;
+                }
+                name = Routine_NextName(name);
+            }
+        }
+    }
+    return 0;
+}
+
 // Sets an option as the event's own menu does: "CPU Options > Shield" = "On", or a number for one that counts
 void Routine_SetOption(char *where, char *value)
 {
@@ -137,7 +181,9 @@ void Routine_SetOption(char *where, char *value)
         return;
     }
 
-    // (an event from before the C ones has no such menu)
+    // (an event from before the C ones has another menu: Routine_SetOldOption)
+    if (routine_is_old)
+        return;
     EventMenu *menu = (stc_event_vars.evFunction.menu_start != 0) ? *stc_event_vars.evFunction.menu_start : 0;
     while (menu != 0)
     {
@@ -230,6 +276,7 @@ void Routine_MatchStart()
     routine_left = 0;
     routine_gone = 0;
     routine_old = ROUTINEOLD_NONE;
+    routine_is_old = 0;
     routine_first = 1;
 
     // the match goes back to the step however it ends, but by the pause menu
@@ -340,6 +387,18 @@ void Routine_Say(Routine *routine)
 // An event from before the C ones has no functions of its own here: the routine's go on the game's frame directly
 void Routine_OldFrame()
 {
+    // its options, once it has made its menu
+    if (routine_old_unset > 0)
+    {
+        int is_set = 1;
+        for (int i = 0; (i < routine_drill.option_num) && (i < ROUTINE_OPTIONS); i++)
+        {
+            char *where = routine_drill.options[i].where;
+            if (strncmp(where, ROUTINE_OSDS, sizeof(ROUTINE_OSDS) - 1) != 0)
+                is_set &= Routine_SetOldOption(where, routine_drill.options[i].value);
+        }
+        routine_old_unset = is_set ? 0 : (routine_old_unset - 1);
+    }
     Routine_Update();
     return;
 }
@@ -355,11 +414,16 @@ void Routine_OldEventStart()
     routine_powershield = (event == &Powershield);
     routine_old_was = 0;
     routine_old_open = 0;
+    routine_is_old = 1;
+    routine_old_unset = 0;
+    memset(&routine_shield, 0, sizeof(routine_shield));
     if (stc_event_vars.routine.is_on == 1)
     {
         if (event == &Reversal)
             Routine_SetDisplay("Act OoS Frame", "On");
         Routine_SetOptions();
+        if (stc_event_vars.routine.steps[stc_event_vars.routine.step].file == -1)
+            routine_old_unset = ROUTINE_OLDREST;
     }
     HSD_Update *update = HSD_UPDATE;
     update->onFrame = Routine_OldFrame;
@@ -402,10 +466,9 @@ enum ROUTINE_OLD
     ROUTINEOLD_ROW = 1, // every hit that meets you: right when the event's own score, what was right in a row, goes up
     ROUTINEOLD_TECH,  // every hit you take: right when you tech it
     ROUTINEOLD_COMBO, // every combo of yours: right when it kills
+    ROUTINEOLD_SHIELD, // every hit of yours on their shield: right when their answer doesn't get you (routine_shield.h)
     ROUTINEOLD_RUN,   // the event's own time: right when it beats the ones before it in this step
 };
-
-#define ROUTINE_OLDREST 30
 
 int Routine_OldKind(EventDesc *event)
 {
@@ -415,9 +478,63 @@ int Routine_OldKind(EventDesc *event)
         return ROUTINEOLD_TECH;
     if (event == &Combo)
         return ROUTINEOLD_COMBO;
+    if (event == &AttackOnShield)
+        return ROUTINEOLD_SHIELD;
     if ((event == &Eggs) || (event == &Multishine))
         return ROUTINEOLD_RUN;
     return ROUTINEOLD_NONE;
+}
+
+// Grabbed, held or thrown
+int Routine_IsGrabbed(int state)
+{
+    return ((state >= ASID_CAPTUREPULLEDHI) && (state <= ASID_CAPTUREFOOT)) ||
+           ((state >= ASID_THROWNF) && (state <= ASID_THROWNLWWOMEN)) ||
+           ((state >= ASID_SHOULDEREDWAIT) && (state <= ASID_THROWNMEWTWOAIR));
+}
+int Routine_IsHit(int state)
+{
+    return ((state >= ASID_DAMAGEHI1) && (state <= ASID_DAMAGEFLYROLL)) || (state == ASID_DOWNDAMAGEU) ||
+           (state == ASID_DOWNDAMAGED) || (state == ASID_FURAFURA) || (state == ASID_DAMAGEICE) || (state == ASID_DAMAGEICEJUMP);
+}
+
+void Routine_OldShield(int you)
+{
+    static int answer; // the state they answered with
+    int is_yours = 0;
+    int is_attack = 0;
+    GOBJ *cpu = Fighter_GetGObj(1);
+    if (cpu == 0)
+        return;
+    int they = ((FighterData *)cpu->userdata)->state;
+
+    // (a second fighter's too, as Ice Climbers have)
+    for (int i = 0; i < 2; i++)
+    {
+        GOBJ *mine = Fighter_GetSubcharGObj(0, i);
+        GOBJ *theirs = Fighter_GetSubcharGObj(1, i);
+        if ((mine != 0) && (((FighterData *)mine->userdata)->flags.sleep == 0) && (((FighterData *)mine->userdata)->dmg.hitlag_frames > 0))
+            is_yours = 1;
+        for (int j = 0; (theirs != 0) && (j < 4); j++)
+            is_attack |= (((FighterData *)theirs->userdata)->hitbox[j].active != 0);
+    }
+
+    int is = SHIELDTHEY_ANSWER;
+    if (they == ASID_GUARDSETOFF)
+        is = SHIELDTHEY_STUN;
+    else if ((they == ASID_WAIT) || ((they >= ASID_GUARDON) && (they <= ASID_GUARDREFLECT)))
+        is = SHIELDTHEY_UP;
+    else if (Routine_IsHit(they) || Routine_IsGrabbed(they))
+        is = SHIELDTHEY_HIT;
+    else if (they <= ASID_REBIRTHWAIT)
+        is = SHIELDTHEY_GONE;
+    else if (routine_shield.has_answered == 0)
+        answer = they;
+
+    int end = Shield_Step(&routine_shield, is, is_yours, is_attack, Routine_IsGrabbed(you), Routine_IsHit(you));
+    if ((end != SHIELDEND_NONE) && (end != SHIELDEND_NOTRY))
+        Routine_Try((end == SHIELDEND_YOURS) || (end == SHIELDEND_SAFE), end, answer, 0);
+    return;
 }
 
 static int (*Playerblock_GetKills)(int ply, int of) = 0x80034F24;
@@ -503,6 +620,11 @@ void Routine_OldThink()
             routine_old_open = 1;
         if (score > routine_old_was)
             routine_old_was = score; // (its hits)
+        break;
+    }
+    case (ROUTINEOLD_SHIELD):
+    {
+        Routine_OldShield(state);
         break;
     }
     case (ROUTINEOLD_RUN):

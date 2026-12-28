@@ -11,6 +11,7 @@ It starts from the original's commit `fa0b9ef` (v3.0-alpha.7.2). The original's 
 - **Take over.** Move while your own game plays back and it is yours from there. A recording can also play a few frames of your game before it hands you the controller, and play the CPU's slots as often as it says.
 - **Six drills** on a page of their own: Tech Chase, Edgeguard, Laser Landing, Escape a Throw, Float Cancel, Dash Dance ([zekku/DRILLS.md](zekku/DRILLS.md)).
 - **Every try is kept** in a file on the memory card, if a program put one there.
+- **Attack on Shield counts.** A try is a hit on their shield, right when their answer does not hit or grab you. A Routine can set the answer.
 - **Powershield Training scores.** Its counter waited for a flag that nothing set.
 - **Recordings follow the replay they were made from.** Speeds are restored after the action, light trigger presses play as light, a held shield keeps its bone, and a file can carry the random seed, raw stick values, platforms and items.
 - **Controller fix.** UCF's dash back and tumble read the controller's raw stick, as Slippi's does, and a stick pushed all the way along an axis reads 1.0.

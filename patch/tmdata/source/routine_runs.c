@@ -37,6 +37,7 @@ enum RUNS_KIND
     RUNS_THROW,
     RUNS_FLOATCANCEL,
     RUNS_DASHDANCE,
+    RUNS_ONSHIELD,
 };
 typedef struct Run
 {
@@ -172,6 +173,7 @@ int Runs_Kind(EventDesc *event)
         {&EscapeThrow, RUNS_THROW},
         {&FloatCancel, RUNS_FLOATCANCEL},
         {&DashDance, RUNS_DASHDANCE},
+        {&AttackOnShield, RUNS_ONSHIELD},
     };
     for (int i = 0; i < sizeof(kinds) / sizeof(kinds[0]); i++)
     {
