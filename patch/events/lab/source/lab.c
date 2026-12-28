@@ -4799,6 +4799,17 @@ void Record_Think(GOBJ *rec_gobj)
     */
     return;
 }
+// The controller fixes read what the controller sent: the recording's stick, not the controller lying there
+void Record_SetSent(int port, RecInputs *inputs)
+{
+    static u8 *stc_padlib = 0x804C1F78; // qnum, qread, qwrite, qcount, type, queue
+    u8 *queue = *(u8 **)(stc_padlib + 8);
+    int entry = (stc_padlib[1] + stc_padlib[0] - 1) % stc_padlib[0];
+    s8 *stick = &queue[(entry * 0x30) + (port * 0xC) + 2];
+    stick[0] = inputs->stickX;
+    stick[1] = inputs->stickY;
+    return;
+}
 void Record_Update(int ply, RecInputData *input_data, int rec_mode)
 {
     GOBJ *fighter = Fighter_GetGObj(ply);
@@ -4915,6 +4926,8 @@ void Record_Update(int ply, RecInputData *input_data, int rec_mode)
                 // (Melee reads a trigger as full at 140: against 255 a light press was no shield)
                 pad->ftriggerRight = (inputs->trigger >= 140) ? 1 : ((float)inputs->trigger / 140);
                 pad->ftriggerLeft = 0;
+
+                Record_SetSent(fighter_data->player_controller_number, inputs);
             }
             break;
         }
