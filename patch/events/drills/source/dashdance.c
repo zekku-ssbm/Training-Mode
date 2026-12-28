@@ -2,6 +2,7 @@
 // attack comes and back in before they are free, on your feet. Nothing marks the reach: it is the attack's own.
 
 #include "drill.c"
+#include "dashdance_pick.h"
 
 #define DD_CUE_MIN 10     // frames from coming in to the swing: they have to see you come
 #define DD_CUE_MORE 12    //
@@ -10,14 +11,32 @@
 #define DD_OUT 4          // this much past it is outside
 #define DD_LONGEST 200    // frames a swing may take
 
-static char *DdOptions_Attack[] = {"Forward Smash", "Down Smash", "Forward Tilt", "Random"};
+static char *DdOptions_Attack[] = {"Forward Smash", "Down Smash", "Forward Tilt", "Up Tilt", "Down Tilt", "Jab", "Grab", "Random"};
+#define DD_RANDOM DD_ATTACKS
 enum DdOption
 {
     DDOPT_ATTACK,
+    DDOPT_CHANCES,
     DDOPT_WITHIN,
+};
+#define DD_CHANCE(title) DRILL_OPTION_INT(title, "Chance, next to the others.", 100, 25, "%d%%")
+static EventOption DdOptions_Chances[] = { // in DdAttack's order
+    DD_CHANCE("Forward Smash"),
+    DD_CHANCE("Down Smash"),
+    DD_CHANCE("Forward Tilt"),
+    DD_CHANCE("Up Tilt"),
+    DD_CHANCE("Down Tilt"),
+    DD_CHANCE("Jab"),
+    DD_CHANCE("Grab"),
+};
+static EventMenu DdMenu_Chances = {
+    .name = "Random Attacks",
+    .option_num = sizeof(DdOptions_Chances) / sizeof(EventOption),
+    .options = &DdOptions_Chances,
 };
 static EventOption DdOptions_Main[] = {
     DRILL_OPTION("Attack", "Theirs.", DdOptions_Attack, 0),
+    {.option_kind = OPTKIND_MENU, .menu = &DdMenu_Chances, .option_name = "Random Attacks", .desc = "What comes when Attack is Random."},
     DRILL_OPTION_INT("Back Within", "How near them is back in.", 40, 20, "%d"),
     DRILL_OPTIONS_END("Dash in so they swing, be out of reach as it comes,\nand back in before they can move.\nLeft: frames you had to punish.\nD-Pad Left: back to the start.")
 };
@@ -42,7 +61,7 @@ static int dd_began;     // the game has them in the attack
 static int dd_back;      // the frame you were back in, 0 is not yet
 static int dd_struck;    // their hitbox was out
 static char *dd_wrong;   // why this one cannot be right any more
-static float dd_reach[3]; // of each attack, as far as it was seen
+static float dd_reach[DD_ATTACKS]; // of each attack, as far as it was seen
 
 void DashDance_Start()
 {
@@ -55,8 +74,15 @@ void DashDance_Start()
 
 void DashDance_Pick()
 {
-    int attack = DdOptions_Main[DDOPT_ATTACK].option_val;
-    dd_attack = (attack == 3) ? HSD_Randi(3) : attack;
+    int kind = Drill_Get(CPU)->kind;
+    dd_attack = DdOptions_Main[DDOPT_ATTACK].option_val;
+    if ((dd_attack == DD_RANDOM) || (DashDance_Can(kind, dd_attack) == 0))
+    {
+        int chances[DD_ATTACKS];
+        for (int i = 0; i < DD_ATTACKS; i++)
+            chances[i] = DdOptions_Chances[i].option_val;
+        dd_attack = DashDance_Choose(chances, kind, HSD_Randi(DashDance_Whole(chances, kind)));
+    }
     return;
 }
 
@@ -72,15 +98,28 @@ int DashDance_IsStanding(FighterData *data)
 
 void DashDance_Press(FighterData *cpu_data, float toward)
 {
-    if (dd_attack == 0)
-        cpu_data->cpu.cstickX = 127 * toward;
-    else if (dd_attack == 1)
-        cpu_data->cpu.cstickY = -127;
-    else
+    switch (dd_attack)
     {
+    case DD_FSMASH:
+        cpu_data->cpu.cstickX = 127 * toward;
+        return;
+    case DD_DSMASH:
+        cpu_data->cpu.cstickY = -127;
+        return;
+    case DD_GRAB:
+        cpu_data->cpu.held = PAD_TRIGGER_Z;
+        return;
+    case DD_FTILT:
         cpu_data->cpu.lstickX = 50 * toward;
-        cpu_data->cpu.held = PAD_BUTTON_A;
+        break;
+    case DD_UTILT:
+        cpu_data->cpu.lstickY = 40;
+        break;
+    case DD_DTILT:
+        cpu_data->cpu.lstickY = -40;
+        break;
     }
+    cpu_data->cpu.held = PAD_BUTTON_A;
     return;
 }
 
@@ -164,8 +203,8 @@ void DashDance_Play()
         }
         else if ((--dd_cue <= 0) && DashDance_IsStanding(cpu_data))
         {
-            // (a tilt goes the way they look)
-            if ((dd_attack == 2) && (cpu_data->facing_direction != toward))
+            // (all but a smash go the way they look)
+            if ((dd_attack > DD_DSMASH) && (cpu_data->facing_direction != toward))
                 return;
             DashDance_Press(cpu_data, toward);
             dd_state = DD_SWING;
@@ -184,6 +223,13 @@ void DashDance_Play()
         dd_began = 1;
     DashDance_See(cpu_data);
 
+    if (Drill_IsGrabbed(hmn_data) || Drill_IsThrown(hmn_data))
+    {
+        Drill_Judge(0, "Grabbed");
+        DashDance_Pick();
+        Drill_End(40);
+        return;
+    }
     if (Drill_IsHurt(hmn_data))
         dd_wrong = "Hit"; // (more than being too close, which it was a frame before)
     else if (dd_wrong == 0)
