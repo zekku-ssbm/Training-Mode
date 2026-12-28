@@ -63,12 +63,14 @@ static int dd_struck;    // their hitbox was out
 static char *dd_wrong;   // why this one cannot be right any more
 static float dd_reach[DD_ATTACKS]; // of each attack, as far as it was seen
 
+void DashDance_Pick();
 void DashDance_Start()
 {
     float dir = (HSD_Randi(2) == 0) ? 1 : -1;
     Drill_Place(CPU, drill.middle.X, 0, -dir);
     Drill_Place(HMN, Drill_KeepOnFloor(drill.middle.X - (dir * DD_START), 8), 0, dir);
     dd_state = DD_IN;
+    DashDance_Pick();
     return;
 }
 
@@ -226,7 +228,6 @@ void DashDance_Play()
     if (Drill_IsGrabbed(hmn_data) || Drill_IsThrown(hmn_data))
     {
         Drill_Judge(0, "Grabbed");
-        DashDance_Pick();
         Drill_End(40);
         return;
     }
@@ -256,7 +257,6 @@ void DashDance_Play()
 void Event_Init(GOBJ *gobj)
 {
     Drill_Init("Good", DashDance_Start, DashDance_Play);
-    DashDance_Pick();
     return;
 }
 void Event_Think(GOBJ *event)
