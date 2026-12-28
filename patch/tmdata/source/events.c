@@ -2159,6 +2159,10 @@ int Savestate_Load(Savestate *savestate)
                     // stop player SFX
                     SFX_StopAllFighterSFX(fighter_data);
 
+                    // Nana does what Popo did a moment ago: not what he did before the load
+                    if (fighter_data->flags.ms == 1)
+                        Fighter_CPUInitialize(fighter_data, Fighter_GetCPUKind(fighter_data->ply), Fighter_GetCPULevel(fighter_data->ply), 0);
+
                     // update colltest frame
                     fighter_data->coll_data.coll_test = *stc_colltest;
 
