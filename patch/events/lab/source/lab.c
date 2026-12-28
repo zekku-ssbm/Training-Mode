@@ -2745,6 +2745,19 @@ void LCancel_CPUThink(GOBJ *event, GOBJ *hmn, GOBJ *cpu)
     case (CPUSTATE_GRABBED):
     CPULOGIC_GRABBED:
     {
+        // broke out: answered as a hit is
+        if ((cpu_state == ASID_CAPTURECUT) || (cpu_state == ASID_CAPTUREJUMP))
+        {
+            Fighter_ZeroCPUInputs(cpu_data);
+            if (eventData->cpu_hitnum == 0)
+                eventData->cpu_hitnum = 1;
+            eventData->cpu_sincehit = 0;
+            eventData->cpu_isactionable = 0;
+            eventData->cpu_hitkind = HITKIND_DAMAGE;
+            eventData->cpu_state = CPUSTATE_COUNTER;
+            goto CPULOGIC_COUNTER;
+        }
+
         // if no longer being grabbed, exit
         if (CPU_IsGrabbed(cpu) == 0)
         {
