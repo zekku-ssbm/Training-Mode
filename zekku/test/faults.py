@@ -204,7 +204,8 @@ def osd(g, at, *ids):
 
 
 # the Lab's rows
-PCT, BEHAVE, SHIELDS, INTANG, SDI, SDIDIR, TDI, _, TECH, GETUP, MASH, GROUND, AIR, SHIELD, FRAMES, HITS, SHIELDHITS = range(17)
+PCT, BEHAVE, SHIELDS, INTANG, SDI, SDIDIR, TDI, _, TECHS, MASH, GROUND, AIR, SHIELD, FRAMES, HITS, SHIELDHITS = range(16)
+TECH, GETUP = 100, 101       # on the page Tech Options
 FIRST = {PCT: 0, BEHAVE: 0, SHIELDS: 1, INTANG: 0, SDI: 0, SDIDIR: 0, TDI: 5, TECH: 1, GETUP: 1, MASH: 0, GROUND: 1, AIR: 1, SHIELD: 1, FRAMES: 0, HITS: 1, SHIELDHITS: 1}
 
 
@@ -212,7 +213,7 @@ def lab(gap=8., pct=0, at=0, **cpu):
   """The Lab set up: the CPU `gap` in front of the player, in the middle, and its settings (SDI, DI and the rest off)."""
   rows = {**FIRST, **{globals()[k]: v for k, v in cpu.items()}}
   rows[PCT] = pct
-  out = [pad(at)] + [option(at, CPUS, k, v) for k, v in rows.items()]
+  out = [pad(at)] + [option(at, CPUS + (0x100 * (TECHS + 1) if k >= 100 else 0), k % 100, v) for k, v in rows.items()]
   out += [option(at, RECORD, 2, 0), option(at, RECORD, 4, 0), option(at, GENERAL, 0, 0)]
   return out + [place(at, ME, -gap / 2, 0, 1), place(at, CPU, gap / 2, 0, -1)]
 

@@ -12,7 +12,7 @@ enum PROBE_OP
 {
     PROBE_PAD,    // who: the controller; a: buttons, b: the sticks' four signed bytes, c: the triggers' two bytes
     PROBE_POKE,   // who: a base (below); a: from there, b: the value, c: its bytes
-    PROBE_OPTION, // a: the menu, b: its row, c: the value
+    PROBE_OPTION, // a: the menu (+ 0x100 * the row in it, from 1, of a page within), b: its row, c: the value
     PROBE_SAVE,
     PROBE_LOAD,
     PROBE_PLACE, // who: a fighter; a, b: x and y (floats), c: facing, d: 1 to stand there
@@ -187,7 +187,9 @@ void Probe_Run(ProbeCmd *cmd)
     {
         EventMenu *menu = *stc_event_vars.evFunction.menu_start;
         if (cmd->a >= 0)
-            menu = menu->options[cmd->a].menu;
+            menu = menu->options[cmd->a & 0xFF].menu;
+        if (cmd->a >= 0x100)
+            menu = menu->options[(cmd->a >> 8) - 1].menu;
         EventOption *option = &menu->options[cmd->b];
         if (cmd->c == -1) // pressed, not changed
         {
