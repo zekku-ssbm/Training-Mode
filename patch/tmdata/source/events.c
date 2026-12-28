@@ -1608,6 +1608,9 @@ void EventUpdate()
 #include "routine_runs.c"
 #include "routine.c"
 #include "routine_css.c"
+#ifdef TM_PROBE
+#include "../../../zekku/test/probe.c"
+#endif
 
 //////////////////////
 /// Hook Functions ///
@@ -1711,6 +1714,9 @@ void OnStartMelee()
     Message_Init();
     Tip_Init();
     Routine_OldEventStart();
+#ifdef TM_PROBE
+    Probe_Start();
+#endif
 
     return;
 }
@@ -2675,6 +2681,11 @@ GOBJ *Message_Display(int msg_kind, int queue_num, int msg_color, char *format, 
     va_start(args, format);
     Routine_CountMessage(queue_num, format, va_arg(args, int));
     va_end(args);
+#ifdef TM_PROBE
+    va_start(args, format);
+    Probe_Message(msg_kind, queue_num, format, va_arg(args, int));
+    va_end(args);
+#endif
 
     MsgMngrData *mgr_data = stc_msgmgr->userdata;
 

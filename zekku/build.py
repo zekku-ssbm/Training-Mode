@@ -23,6 +23,8 @@ FLAGS = ('-DGEKKO -mogc -mcpu=750 -meabi -mno-longcall -mhard-float -O1 '
          '-w -std=gnu99 -fpermissive -fcommon -fno-strict-aliasing -fwrapv -fno-math-errno -fno-toplevel-reorder '
          '-Wno-int-conversion -Wno-incompatible-pointer-types '
          '-Wno-implicit-function-declaration -Wno-implicit-int -Wno-return-mismatch').split()
+if os.environ.get('TM_PROBE'):            # a build for zekku/test/faults.py, not for a player
+  FLAGS.append('-DTM_PROBE')
 LAB = 'patch/events/lab/'
 PARTS = [  # folder, sources, symbol, base .dat (None: it has no models of its own), the file on the disc
   (LAB, ['lab.c'], 'evFunction', 'labData.dat', 'EvLab.dat'),

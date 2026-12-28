@@ -6598,6 +6598,10 @@ void Event_Init(GOBJ *gobj)
     }
 
     Routine_Init();
+    PROBE_SHOW(8, didraws);
+    PROBE_SHOW(9, ((InfoDisplayData *)infodisp_gobj->userdata)->text);
+    PROBE_SHOW(10, stc_tdi_vals);
+    PROBE_SHOW(11, &stc_tdi_val_num);
 
     return;
 }
