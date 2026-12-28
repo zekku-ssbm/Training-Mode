@@ -1928,6 +1928,20 @@ int Savestate_Save(Savestate *savestate)
 
     return isSaved;
 }
+// A fighter being held or thrown hangs on a bone of the other's: Melee's own way to hang it there, and to let it go
+static void (*Fighter_Tie)(FighterData *thrower, FighterData *victim) = 0x800DB368;
+static void (*JOBJ_RemoveConstraint)(JOBJ *jobj) = 0x8000C390;
+void Fighter_Untie(FighterData *fighter_data)
+{
+    if (fighter_data->flags.is_thrown == 0)
+        return;
+    JOBJ *jobj = fighter_data->bones[Fighter_BoneLookup(fighter_data, XRotN)].joint;
+    JOBJ_RemoveConstraint(jobj);
+    fighter_data->flags.is_thrown = 0;
+    jobj->trans = *(Vec3 *)&fighter_data->x2174; // where it was before
+    JOBJ_SetMtxDirtySub(jobj);
+    return;
+}
 int Savestate_Load(Savestate *savestate)
 {
     typedef struct BackupQueue
@@ -1994,6 +2008,9 @@ int Savestate_Load(Savestate *savestate)
                     // get state
                     FtStateData *ft_data = &ft_state->data[j];
                     FighterData *fighter_data = queue[j].fighter_data;
+
+                    // let go of whoever held it before the load
+                    Fighter_Untie(fighter_data);
 
                     // sleep
                     Fighter_EnterSleep(fighter, 0);
@@ -2083,8 +2100,12 @@ int Savestate_Load(Savestate *savestate)
 
                     // enter backed up state
                     GOBJ *anim_source = 0;
-                    if (fighter_data->flags.is_thrown == 1)
+                    if ((ft_data->flags.is_thrown == 1) && (fighter_data->grab.grab_attacker != 0))
+                    {
+                        // held by its thrower in the state loaded: his animation, and hung on his hand again
                         anim_source = fighter_data->grab.grab_attacker;
+                        Fighter_Tie(anim_source->userdata, fighter_data);
+                    }
                     Fighter_SetAllHurtboxesNotUpdated(fighter);
                     ActionStateChange(ft_data->stateFrame, ft_data->stateSpeed, -1, fighter, ft_data->state, 0, anim_source);
                     fighter_data->stateBlend = 0;
