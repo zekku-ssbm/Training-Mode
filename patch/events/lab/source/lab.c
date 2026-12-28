@@ -2933,7 +2933,9 @@ void LCancel_CPUThink(GOBJ *event, GOBJ *hmn, GOBJ *cpu)
         {
             // if being thrown, get knockback info from attacker
             FighterData *attacker_data = cpu_data->grab.grab_attacker->userdata;
-            kb_angle = ((float)attacker_data->throw_hitbox[0].angle * M_1DEGREE) * (attacker_data->facing_direction);
+            // (DK's back throw out of his carry goes behind him; every other thrower has turned around by now)
+            float throw_dir = (cpu_state == ASID_THROWNFB) ? -attacker_data->facing_direction : attacker_data->facing_direction;
+            kb_angle = ((float)attacker_data->throw_hitbox[0].angle * M_1DEGREE) * throw_dir;
         }
         else
         {

@@ -5948,11 +5948,9 @@ ComboTrainingMashOutOfGrab:
 		#CHECK TO DI A THROW
 		ComboTrainingCheckIfBeingThrown:
 		#Check If Being Thrown
-			lwz	r3,0x10(r29)
-			cmpwi	r3,0xEF
-			blt	ComboTrainingCheckToJumpOutOfHitstun
-			cmpwi	r3,0xF3
-			bgt	ComboTrainingCheckToJumpOutOfHitstun
+			bl	ComboTrainingCheckForThrowAngle
+			cmpwi	r3,-1
+			beq	ComboTrainingCheckToJumpOutOfHitstun
 		ComboTrainingInputDI:
 			lbz	r3,DIBehavior(MenuData)
 			bl	ComboTrainingDecideStickAngle
@@ -6659,8 +6657,8 @@ ComboTrainingDecideStickAngle_SlightDIInwards:
 li	r3,19
 branchl	r12,HSD_Randi
 addi	r3,r3,86		#Start at 86
-lfs	f1,0x2C(r27)
-fneg	f1,f1
+bl	ComboTrainingGetThrowFacing
+fneg	f1,f2
 fctiwz	f1,f1
 stfd	f1,0xF0(sp)
 lwz	r4,0xF4(sp)		#Facing direction as int
@@ -6710,7 +6708,7 @@ ComboTrainingDecideStickAngle_SurvivalDI_GetXY:
 bl	ComboTrainingDecideStickAngle_ConvertAngle
 stb	r3,0x1A8C(r29)
 stb	r4,0x1A8D(r29)
-bl	GetDirectionInRelationToP1
+bl	ComboTrainingGetDIDirection
 #mulli	r3,r3,-1		#Negate This Value
 lbz	r4,0x1A8C(r29)
 mullw	r3,r3,r4
@@ -6762,12 +6760,10 @@ bl	ComboTrainingDecideStickAngle_ConvertAngle
 stb	r3,0x1A8C(r29)
 stb	r4,0x1A8D(r29)
 
-#If In a Throw, Always DI The Direction Of The Angle
-lwz	r3,0x10(r29)
-cmpwi	r3,0xEF
-blt	ComboTrainingDecideStickAngle_ComboDI_AdjustDirectionNoThrow
-cmpwi	r3,0xF3
-bgt	ComboTrainingDecideStickAngle_ComboDI_AdjustDirectionNoThrow
+#If In a Throw, Always DI The Direction Of The Angle (which is left in r3)
+bl	ComboTrainingCheckForThrowAngle
+cmpwi	r3,-1
+beq	ComboTrainingDecideStickAngle_ComboDI_AdjustDirectionNoThrow
 
 ComboTrainingDecideStickAngle_ComboDI_AdjustDirectionInThrow:
 cmpwi	r24,90
@@ -6782,7 +6778,7 @@ ComboTrainingDecideStickAngle_ComboDI_AdjustDirectionInThrow_RightSide:
 
 li	r3,0x0
 bl	IntToFloat
-lfs	f2,0x2C(r27)
+bl	ComboTrainingGetThrowFacing
 fcmpo	cr0,f2,f1
 bgt	ComboTrainingDecideStickAngle_ComboDI_AdjustDirectionInThrow_RightSide_Abs
 ComboTrainingDecideStickAngle_ComboDI_AdjustDirectionInThrow_RightSide_AbsNeg:
@@ -6810,7 +6806,7 @@ ComboTrainingDecideStickAngle_ComboDI_AdjustDirectionInThrow_LeftSide:
 
 li	r3,0x0
 bl	IntToFloat
-lfs	f2,0x2C(r27)
+bl	ComboTrainingGetThrowFacing
 fcmpo	cr0,f2,f1
 bgt	ComboTrainingDecideStickAngle_ComboDI_AdjustDirectionInThrow_LeftSide_AbsNeg
 ComboTrainingDecideStickAngle_ComboDI_AdjustDirectionInThrow_LeftSide_Abs:
@@ -6847,7 +6843,7 @@ b	ComboTrainingDecideStickAngleExit
 
 ComboTrainingDecideStickAngle_DownAwayDI:
 #Load X Value
-	bl	GetDirectionInRelationToP1
+	bl	ComboTrainingGetDIDirection
 #Point Away From P1
 	li	r4,89
 	mullw	r3,r3,r4
@@ -6940,11 +6936,14 @@ blr
 ComboTrainingCheckForThrowAngle:
 #Check If In Throw First (Must Retrieve Angle Manually)
 lwz	r3,0x10(r29)		#CPU AS
-cmpwi	r3,0xEF
-blt	ComboTrainingCheckForThrowAngle_NoThrow
-cmpwi	r3,0xF3
+subi	r4,r3,0xEF		#ThrownF to ThrownLwWomen
+cmplwi	r4,0xF3-0xEF
+ble	ComboTrainingCheckForThrowAngle_IsThrow
+subi	r4,r3,0x10F		#ThrownFF to ThrownFLw, DK's throws out of his carry
+cmplwi	r4,0x112-0x10F
 bgt	ComboTrainingCheckForThrowAngle_NoThrow
 
+ComboTrainingCheckForThrowAngle_IsThrow:
 #Get Throw Angle
 addi	r4,r27,0xdf4		#P1 Throw Hitbox Info?
 lwz	r3,0x20(r4)		#Throw Angle
@@ -6954,6 +6953,36 @@ ComboTrainingCheckForThrowAngle_NoThrow:
 li	r3,-1
 
 ComboTrainingCheckForThrowAngle_NoThrowExit:
+blr
+
+####################################################
+
+#Which way the throw they are in goes, as P1's facing direction, in f2 (keeps every register but r0).
+#DK's back throw out of his carry goes behind him; every other thrower has turned around by then
+ComboTrainingGetThrowFacing:
+lfs	f2,0x2C(r27)
+lwz	r0,0x10(r29)
+cmpwi	r0,0x110		#ThrownFB
+bnelr
+fneg	f2,f2
+blr
+
+####################################################
+
+#1 or -1 in r3: away from P1. He holds them over his shoulder for a throw out of his carry, so where they are says
+#nothing: there it is where the throw goes
+ComboTrainingGetDIDirection:
+lwz	r3,0x10(r29)
+subi	r3,r3,0x10F		#ThrownFF
+cmplwi	r3,0x112-0x10F
+bgt	GetDirectionInRelationToP1
+lwz	r4,0x2C(r27)
+srawi	r4,r4,31		#-1 when facing left, else 0
+ori	r4,r4,1
+cmpwi	r3,0x110-0x10F
+mr	r3,r4
+bnelr
+neg	r3,r3
 blr
 
 ####################################################
