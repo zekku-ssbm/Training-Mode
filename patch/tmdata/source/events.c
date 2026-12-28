@@ -2007,6 +2007,10 @@ int Savestate_Load(Savestate *savestate)
                     // sleep
                     Fighter_EnterSleep(fighter, 0);
 
+                    // a partner who was dead in the state stays asleep, as Melee leaves her until her leader comes back
+                    if ((j == 1) && (ft_data->state == ASID_SLEEP))
+                        continue;
+
                     fighter_data->state = ft_data->state;
                     fighter_data->facing_direction = ft_data->facing_direction;
                     fighter_data->stateFrame = ft_data->stateFrame;
