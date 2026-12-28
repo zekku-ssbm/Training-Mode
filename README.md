@@ -49,7 +49,7 @@ Training Mode is by [UnclePunch](https://github.com/UnclePunch), with commits by
 
 The original states no license, and none is claimed for it here; ask UnclePunch about the original's code.
 
-License of this fork's additions: TO BE DECIDED
+This fork adds none.
 
 ---
 
