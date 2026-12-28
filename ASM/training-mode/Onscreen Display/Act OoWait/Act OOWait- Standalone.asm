@@ -58,6 +58,16 @@ WaitSearchExit:
 	mulli	r3,r3,0x2
 	add	r3,r3,r4
 	lhzx	ASBeforeWait,r3,playerdata
+#A buffered step in between: go on to the wait before it
+	cmpwi	ASBeforeWait,0xF
+	blt	NotWalk
+	cmpwi	ASBeforeWait,0x11
+	bgt	NotWalk
+	addi	r5,r5,1
+	cmpwi	r5,6
+	bge	Moonwalk_Exit
+	b	WaitSearchLoop
+NotWalk:
 #Get Frames In Wait
 	li	r4,TM_FramesInPrevASStart		#Frame Count Start
 	li	FramesSince,0		#Init Frame Count

@@ -9626,6 +9626,26 @@ ArmadaShine_InitializePositions_DirectionChangeEnd:
 	stfs f1,0xB4(REG_P1Data)
 	mr	r3,REG_P1GObj
 	bl	UpdatePosition
+#Move P1's partner with them (she stayed on the side the event was on before)
+	mr	r3,REG_P1GObj
+	bl	CheckIfPlayerHasAFollower
+	cmpwi r3,0
+	beq	ArmadaShine_InitializePositions_NoFollower
+	mr	r21,r3
+	lwz	r3,0xB0(REG_P1Data)
+	stw	r3,0xB0(r4)
+	lwz	r3,0xB4(REG_P1Data)
+	stw	r3,0xB4(r4)
+	lwz	r3,0x2C(REG_P1Data)
+	stw	r3,0x2C(r4)
+	mr	r3,r21
+	bl	UpdatePosition
+	mr	r3,r21
+	branchl r12,0x800cc730		#Enter Fall
+	mr	r3,r21
+	bl	UpdateCameraBox
+	bl	ClearNanaInputs
+ArmadaShine_InitializePositions_NoFollower:
 #Move P2
 	li r3,ArmadaShine_P2X
 	bl	IntToFloat

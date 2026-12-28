@@ -1995,6 +1995,31 @@ void InfoDisplay_GX(GOBJ *gobj, int pass)
     GXLink_Common(gobj, pass);
     return;
 }
+// The state's name out of its animation's: "Fall" of "PlyFox5K_Share_ACTION_Fall_figatree"
+void Fighter_GetStateName(FighterData *fighter_data, char *out, int size)
+{
+    strcpy(out, "Unknown");
+    SubactionHeader *header = Fighter_GetSubactionHeader(fighter_data, fighter_data->anim_id);
+    if ((header == 0) || (header->symbol == 0)) // (a fighter has no animation of its own for some grabs and throws)
+        return;
+    char *name = header->symbol;
+    while ((name[0] != 0) && ((name[0] != 'N') || (name[1] != '_')))
+        name++;
+    if (name[0] == 0)
+        return;
+    name += 2;
+    int length = 0;
+    for (int i = 0; name[i] != 0; i++)
+    {
+        if (name[i] == '_')
+            length = i;
+    }
+    if ((length == 0) || (length >= size))
+        return;
+    memcpy(out, name, length);
+    out[length] = 0;
+    return;
+}
 void InfoDisplay_Think(GOBJ *gobj)
 {
 
@@ -2072,39 +2097,9 @@ void InfoDisplay_Think(GOBJ *gobj)
                     {
                         if (fighter_data->anim_id != -1)
                         {
-                            SubactionHeader *subHeader = Fighter_GetSubactionHeader(fighter_data, fighter_data->anim_id);
-                            // extract state name from symbol
-                            int pos = 0;
-                            int posStart;
-                            int nameSize = 0;
-                            char *symbol = subHeader->symbol;
-                            for (int i = 0; pos < 50; pos++)
-                            {
-                                // search for "N_"
-                                if ((symbol[pos] == 'N') && (symbol[pos + 1] == '_'))
-                                {
-                                    // posStart = beginning of state name
-                                    pos++;
-                                    posStart = pos + 1;
-
-                                    // search for "_"
-                                    for (int i = 0; pos < 50; pos++)
-                                    {
-                                        if (symbol[pos] == '_')
-                                        {
-                                            nameSize = pos - posStart;
-                                        }
-                                    }
-                                }
-                            }
-                            if (nameSize != 0)
-                            {
-                                // copy string
-                                char stateNameBuffer[50];
-                                memcpy(&stateNameBuffer, &symbol[posStart], nameSize);
-                                stateNameBuffer[nameSize] = 0;
-                                Text_SetText(text, i, "State: %s", &stateNameBuffer);
-                            }
+                            char stateNameBuffer[50];
+                            Fighter_GetStateName(fighter_data, stateNameBuffer, sizeof(stateNameBuffer));
+                            Text_SetText(text, i, "State: %s", stateNameBuffer);
                         }
 
                         else
@@ -2153,7 +2148,7 @@ void InfoDisplay_Think(GOBJ *gobj)
                     }
                     case (INFDISPROW_SYSLSTICK):
                     {
-                        HSD_Pad *pad = PadGet(ply, PADGET_MASTER);
+                        HSD_Pad *pad = PadGet(fighter_data->player_controller_number, PADGET_MASTER);
                         Text_SetText(text, i, "LStick Sys: (%+.4f , %+.4f)", pad->fstickX, pad->fstickY);
                         break;
                     }
@@ -2164,7 +2159,7 @@ void InfoDisplay_Think(GOBJ *gobj)
                     }
                     case (INFDISPROW_SYSCSTICK):
                     {
-                        HSD_Pad *pad = PadGet(ply, PADGET_MASTER);
+                        HSD_Pad *pad = PadGet(fighter_data->player_controller_number, PADGET_MASTER);
                         Text_SetText(text, i, "CStick Sys: (%+.4f , %+.4f)", pad->fsubstickX, pad->fsubstickY);
                         break;
                     }
@@ -2175,7 +2170,7 @@ void InfoDisplay_Think(GOBJ *gobj)
                     }
                     case (INFDISPROW_SYSTRIGGER):
                     {
-                        HSD_Pad *pad = PadGet(ply, PADGET_MASTER);
+                        HSD_Pad *pad = PadGet(fighter_data->player_controller_number, PADGET_MASTER);
                         Text_SetText(text, i, "Trigger Sys: (%+.3f , %+.3f)", pad->ftriggerLeft, pad->ftriggerRight);
                         break;
                     }
@@ -2368,6 +2363,11 @@ float Fighter_GetOpponentDir(FighterData *from, FighterData *to)
 
     return dir;
 }
+// A hit that does not knock down leaves the fighter in its animation, free to act once the hitstun is over
+int CPUAction_IsHitOver(FighterData *cpu_data)
+{
+    return (cpu_data->state >= ASID_DAMAGEHI1) && (cpu_data->state <= ASID_DAMAGEAIR3) && (cpu_data->flags.hitstun == 0) && (cpu_data->flags.hitlag == 0);
+}
 int CPUAction_CheckMultipleState(GOBJ *cpu, int group_kind)
 {
     static u8 grActionable[] = {ASID_WAIT, ASID_WALKSLOW, ASID_WALKMIDDLE, ASID_WALKFAST, ASID_RUN, ASID_SQUATWAIT, ASID_OTTOTTOWAIT, ASID_GUARD};
@@ -2401,6 +2401,8 @@ int CPUAction_CheckMultipleState(GOBJ *cpu, int group_kind)
         // landing
         if ((cpu_data->state == ASID_LANDING) && (cpu_data->stateFrame >= cpu_data->attr.normal_landing_lag))
             isActionable = 1;
+        if (CPUAction_IsHitOver(cpu_data))
+            isActionable = 1;
     }
     // air
     else if (group_kind == 2)
@@ -2414,6 +2416,8 @@ int CPUAction_CheckMultipleState(GOBJ *cpu, int group_kind)
                 break;
             }
         }
+        if (CPUAction_IsHitOver(cpu_data))
+            isActionable = 1;
     }
     // damage state that requires wiggling
     else if (group_kind == 3)
@@ -2455,6 +2459,15 @@ int CPUAction_CheckMultipleState(GOBJ *cpu, int group_kind)
 
     return isActionable;
 }
+// Is there ground below, a little further that way?
+int CPU_IsStageAhead(FighterData *cpu_data, int dir)
+{
+    Vec3 pos, unk;
+    int line, kind;
+    float x = cpu_data->phys.pos.X + (dir * 15);
+    float y = cpu_data->phys.pos.Y + 5;
+    return GrColl_RaycastGround(&pos, &line, &kind, &unk, -1, -1, -1, 0, x, y, x, y - 150, 0);
+}
 int CPU_IsThrown(GOBJ *cpu)
 {
     FighterData *cpu_data = cpu->userdata;
@@ -2476,7 +2489,7 @@ int CPU_IsGrabbed(GOBJ *cpu)
     int cpu_state = cpu_data->state;
 
     // check if thrown
-    if ((cpu_state == ASID_CAPTUREWAITHI) || (cpu_state == ASID_CAPTUREWAITLW) || (cpu_state == ASID_CAPTUREWAITKOOPA) || (cpu_state == ASID_CAPTUREWAITKOOPAAIR) || (cpu_state == ASID_CAPTUREWAITKIRBY) || (cpu_state == ASID_DAMAGEICE) || (cpu_state == ASID_CAPTUREMASTERHAND) || (cpu_state == ASID_YOSHIEGG) || (cpu_state == ASID_CAPTUREKIRBYYOSHI) || (cpu_state == ASID_KIRBYYOSHIEGG) || (cpu_state == ASID_CAPTURELEADEAD) || (cpu_state == ASID_CAPTURELIKELIKE) || (cpu_state == ASID_CAPTUREWAITCRAZYHAND) || ((cpu_state >= ASID_SHOULDEREDWAIT) && (cpu_state <= ASID_SHOULDEREDTURN)))
+    if ((cpu_state == ASID_CAPTUREWAITHI) || (cpu_state == ASID_CAPTUREWAITLW) || (cpu_state == ASID_CAPTUREWAITKOOPA) || (cpu_state == ASID_CAPTUREWAITKOOPAAIR) || (cpu_state == ASID_CAPTUREWAITKIRBY) || (cpu_state == ASID_DAMAGEICE) || (cpu_state == ASID_CAPTUREMASTERHAND) || (cpu_state == ASID_YOSHIEGG) || (cpu_state == ASID_CAPTUREKIRBYYOSHI) || (cpu_state == ASID_KIRBYYOSHIEGG) || (cpu_state == ASID_CAPTURELEADEAD) || (cpu_state == ASID_CAPTURELIKELIKE) || (cpu_state == ASID_CAPTUREWAITCRAZYHAND) || ((cpu_state >= ASID_CAPTUREPULLEDHI) && (cpu_state <= ASID_CAPTUREDAMAGELW)) || ((cpu_state >= ASID_SHOULDEREDWAIT) && (cpu_state <= ASID_SHOULDEREDTURN)))
         is_grabbed = 1;
 
     return is_grabbed;
@@ -2649,6 +2662,7 @@ void LCancel_CPUThink(GOBJ *event, GOBJ *hmn, GOBJ *cpu)
     if ((cpu_state == ASID_GUARDSETOFF) || ((cpu_data->kind == 0xE) && (cpu_state == 344)))
     {
         Fighter_ZeroCPUInputs(cpu_data);
+        cpu_data->cpu.held = PAD_TRIGGER_R; // (the shield stays up by itself, but a partner follows the button)
 
         // check if new shield hit
         if (eventData->cpu_lastshieldstun != cpu_data->moveID)
@@ -2727,6 +2741,19 @@ void LCancel_CPUThink(GOBJ *event, GOBJ *hmn, GOBJ *cpu)
     case (CPUSTATE_GRABBED):
     CPULOGIC_GRABBED:
     {
+        // broke out: answered as a hit is
+        if ((cpu_state == ASID_CAPTURECUT) || (cpu_state == ASID_CAPTUREJUMP))
+        {
+            Fighter_ZeroCPUInputs(cpu_data);
+            if (eventData->cpu_hitnum == 0)
+                eventData->cpu_hitnum = 1;
+            eventData->cpu_sincehit = 0;
+            eventData->cpu_isactionable = 0;
+            eventData->cpu_hitkind = HITKIND_DAMAGE;
+            eventData->cpu_state = CPUSTATE_COUNTER;
+            goto CPULOGIC_COUNTER;
+        }
+
         // if no longer being grabbed, exit
         if (CPU_IsGrabbed(cpu) == 0)
         {
@@ -3207,6 +3234,18 @@ void LCancel_CPUThink(GOBJ *event, GOBJ *hmn, GOBJ *cpu)
             goto CPULOGIC_RECOVER;
         }
 
+        // a jump drifts for as long as there is stage to come down on: from there he makes his way back
+        if (((action_id == CPUACT_JUMPAWAY) || (action_id == CPUACT_JUMPTOWARDS)) && (CPUAction_CheckMultipleState(cpu, 4) == 1))
+        {
+            int dir = Fighter_GetOpponentDir(cpu_data, hmn_data) * ((action_id == CPUACT_JUMPAWAY) ? -1 : 1);
+            if (CPU_IsStageAhead(cpu_data, dir) == 0)
+            {
+                Fighter_ZeroCPUInputs(cpu_data);
+                eventData->cpu_state = CPUSTATE_RECOVER;
+                goto CPULOGIC_RECOVER;
+            }
+        }
+
         // perform counter behavior
         //OSReport("executing input");
         if (LCancel_CPUPerformAction(cpu, action_id, hmn) == 1)
@@ -3380,7 +3419,7 @@ int Update_CheckAdvance()
             pad->held &= ~advance_btn;
 
             // if using L, remove analog press too
-            if (LabOptions_CPU[OPTGEN_FRAMEBTN].option_val == 0)
+            if (LabOptions_General[OPTGEN_FRAMEBTN].option_val == 0)
             {
                 pad->triggerLeft = 0;
                 pad->ftriggerLeft = 0;
@@ -3436,16 +3475,22 @@ void DIDraw_Update()
             FighterData *fighter_data = fighter->userdata;
             int ply = fighter_data->ply;
             DIDraw *didraw = &didraws[ply];
+            int sub = (Fighter_GetSubcharGObj(ply, 1) == fighter); // Nana, or whichever of Zelda and Sheik is away: a line of their own
+
+            // a throw lets go with no hitlag: its line is drawn once, with the DI already in it
+            int prev = fighter_data->TM.state_prev[0];
+            int is_let_go = (fighter_data->flags.hitlag == 0) && (fighter_data->flags.hitstun == 1) && (didraw->vertices[sub] == 0) &&
+                            (((prev >= ASID_THROWNF) && (prev <= ASID_THROWNLW)) || ((prev >= ASID_THROWNFF) && (prev <= ASID_THROWNFLW)));
 
             // if in hitlag and hitstun simulate and update trajectory
-            if ((fighter_data->flags.hitlag == 1) && (fighter_data->flags.hitstun == 1))
+            if (((fighter_data->flags.hitlag == 1) && (fighter_data->flags.hitstun == 1)) || is_let_go)
             {
                 // free old
-                if (didraw->vertices[ply] != 0)
+                if (didraw->vertices[sub] != 0)
                 {
-                    HSD_Free(didraw->vertices[ply]);
-                    didraw->num[ply] = 0;
-                    didraw->vertices[ply] = 0;
+                    HSD_Free(didraw->vertices[sub]);
+                    didraw->num[sub] = 0;
+                    didraw->vertices[sub] = 0;
                 }
 
                 //OSReport("######### BEGIN ##########\n");
@@ -3477,6 +3522,9 @@ void DIDraw_Update()
                     cstickX = fighter_data->input.cstick_x;
                     cstickY = fighter_data->input.cstick_y;
                 }
+
+                if (is_let_go)
+                    lstickX = lstickY = cstickX = cstickY = 0;
 
                 // get kb vector
                 Vec3 kb = fighter_data->phys.kb_vel;
@@ -3754,21 +3802,21 @@ void DIDraw_Update()
                 }
 
                 // alloc draw struct
-                didraw->num[ply] = vertices_num + 2; // +2 for ASDI vertices
+                didraw->num[sub] = vertices_num + 2; // +2 for ASDI vertices
                 // alloc vertices
-                didraw->vertices[ply] = calloc(sizeof(Vec2) * (vertices_num + 2));
+                didraw->vertices[sub] = calloc(sizeof(Vec2) * (vertices_num + 2));
 
                 // save ASDI first
-                didraw->vertices[ply][0].X = fighter_data->coll_data.topN_Curr.X;
-                didraw->vertices[ply][0].Y = fighter_data->coll_data.topN_Curr.Y + fighter_data->coll_data.ecbCurr_left.Y;
-                didraw->vertices[ply][1].X = fighter_data->coll_data.topN_Curr.X + asdi_orig.X;
-                didraw->vertices[ply][1].Y = fighter_data->coll_data.topN_Curr.Y + fighter_data->coll_data.ecbCurr_left.Y + asdi_orig.Y;
+                didraw->vertices[sub][0].X = fighter_data->coll_data.topN_Curr.X;
+                didraw->vertices[sub][0].Y = fighter_data->coll_data.topN_Curr.Y + fighter_data->coll_data.ecbCurr_left.Y;
+                didraw->vertices[sub][1].X = fighter_data->coll_data.topN_Curr.X + asdi_orig.X;
+                didraw->vertices[sub][1].Y = fighter_data->coll_data.topN_Curr.Y + fighter_data->coll_data.ecbCurr_left.Y + asdi_orig.Y;
 
                 // save this info to the draw struct
                 for (int i = 0; i < vertices_num; i++)
                 {
-                    didraw->vertices[ply][i + 2].X = DICollData[i].pos.X;
-                    didraw->vertices[ply][i + 2].Y = DICollData[i].pos.Y + ((DICollData[i].ECBLeftY + DICollData[i].ECBTopY) / 2);
+                    didraw->vertices[sub][i + 2].X = DICollData[i].pos.X;
+                    didraw->vertices[sub][i + 2].Y = DICollData[i].pos.Y + ((DICollData[i].ECBLeftY + DICollData[i].ECBTopY) / 2);
 
                     // get vertex color
                     static GXColor airColor = {0, 138, 255, 255};
@@ -3797,11 +3845,11 @@ void DIDraw_Update()
             // if not in hitstun, zero out didraw
             else if (fighter_data->flags.hitstun == 0)
             {
-                if (didraw->vertices[ply] != 0)
+                if (didraw->vertices[sub] != 0)
                 {
-                    HSD_Free(didraw->vertices[ply]);
-                    didraw->num[ply] = 0;
-                    didraw->vertices[ply] = 0;
+                    HSD_Free(didraw->vertices[sub]);
+                    didraw->num[sub] = 0;
+                    didraw->vertices[sub] = 0;
                 }
             }
 
@@ -4664,6 +4712,17 @@ void Record_Think(GOBJ *rec_gobj)
     */
     return;
 }
+// The controller fixes read what the controller sent: the recording's stick, not the controller lying there
+void Record_SetSent(int port, RecInputs *inputs)
+{
+    static u8 *stc_padlib = 0x804C1F78; // qnum, qread, qwrite, qcount, type, queue
+    u8 *queue = *(u8 **)(stc_padlib + 8);
+    int entry = (stc_padlib[1] + stc_padlib[0] - 1) % stc_padlib[0];
+    s8 *stick = &queue[(entry * 0x30) + (port * 0xC) + 2];
+    stick[0] = inputs->stickX;
+    stick[1] = inputs->stickY;
+    return;
+}
 void Record_Update(int ply, RecInputData *input_data, int rec_mode)
 {
     GOBJ *fighter = Fighter_GetGObj(ply);
@@ -4780,6 +4839,8 @@ void Record_Update(int ply, RecInputData *input_data, int rec_mode)
                 // (Melee reads a trigger as full at 140: against 255 a light press was no shield)
                 pad->ftriggerRight = (inputs->trigger >= 140) ? 1 : ((float)inputs->trigger / 140);
                 pad->ftriggerLeft = 0;
+
+                Record_SetSent(fighter_data->player_controller_number, inputs);
             }
             break;
         }
@@ -6517,6 +6578,10 @@ void Event_Init(GOBJ *gobj)
     }
 
     Routine_Init();
+    PROBE_SHOW(8, didraws);
+    PROBE_SHOW(9, ((InfoDisplayData *)infodisp_gobj->userdata)->text);
+    PROBE_SHOW(10, stc_tdi_vals);
+    PROBE_SHOW(11, &stc_tdi_val_num);
 
     return;
 }
@@ -6587,8 +6652,10 @@ void Event_Think(GOBJ *event)
             Fighter_ApplyOverlay(cpu_data, INTANG_COLANIM, 0);
         }
     }
-    else
+    else if (cpu_data->flags.no_reaction_always == 1)
     {
+        // (set above and turned off since; at any other time they are the game's, whose rolls pass through a fighter
+        // without being pushed)
         cpu_data->flags.no_reaction_always = 0;
         cpu_data->flags.nudge_disable = 0;
     }

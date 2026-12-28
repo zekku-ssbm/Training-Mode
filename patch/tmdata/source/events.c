@@ -1321,6 +1321,7 @@ void EventInit(int page, int eventID, MatchInit *matchData)
     matchData->unk10 = 3;
     matchData->isSkipEndCheck = 1;
     matchData->itemFreq = MATCH_ITEMFREQ_OFF;
+    matchData->isTeams = false; // (an event is a team match with everybody on one team: a homing missile finds no opponent)
     matchData->onStartMelee = EventLoad;
 
     //Copy event's match info struct
@@ -1357,6 +1358,9 @@ void EventInit(int page, int eventID, MatchInit *matchData)
 
         // set to enter fall on match start
         matchData->playerData[i].isEntry = false;
+
+        // a name tag is shown over a fighter with stocks left, in a match by time as well
+        matchData->playerData[i].stocks = 1;
 
         // copy nametag id for the player
         if (i == 0)
@@ -1575,10 +1579,14 @@ void EventUpdate()
     return;
 }
 
+#include "readouts.c"
 #include "routine_runs.c"
 #include "routine.c"
 #include "routine_css.c"
 #include "cues.c"
+#ifdef TM_PROBE
+#include "../../../zekku/test/probe.c"
+#endif
 
 //////////////////////
 /// Hook Functions ///
@@ -1681,7 +1689,11 @@ void OnStartMelee()
 
     Message_Init();
     Tip_Init();
+    Readouts_Start();
     Routine_OldEventStart();
+#ifdef TM_PROBE
+    Probe_Start();
+#endif
 
     return;
 }
@@ -1894,6 +1906,20 @@ int Savestate_Save(Savestate *savestate)
 
     return isSaved;
 }
+// A fighter being held or thrown hangs on a bone of the other's: Melee's own way to hang it there, and to let it go
+static void (*Fighter_Tie)(FighterData *thrower, FighterData *victim) = 0x800DB368;
+static void (*JOBJ_RemoveConstraint)(JOBJ *jobj) = 0x8000C390;
+void Fighter_Untie(FighterData *fighter_data)
+{
+    if (fighter_data->flags.is_thrown == 0)
+        return;
+    JOBJ *jobj = fighter_data->bones[Fighter_BoneLookup(fighter_data, XRotN)].joint;
+    JOBJ_RemoveConstraint(jobj);
+    fighter_data->flags.is_thrown = 0;
+    jobj->trans = *(Vec3 *)&fighter_data->x2174; // where it was before
+    JOBJ_SetMtxDirtySub(jobj);
+    return;
+}
 int Savestate_Load(Savestate *savestate)
 {
     Cues_Reset();
@@ -1945,6 +1971,13 @@ int Savestate_Load(Savestate *savestate)
             playerblock->fighterData = fighter_gobj[0];
             playerblock->fighterDataSub = fighter_gobj[1];
 
+            // the block says which of Zelda and Sheik is the one in play: another one than before the load, after a change
+            for (int j = 0; j < 2; j++)
+            {
+                queue[j].fighter = Fighter_GetSubcharGObj(i, j);
+                queue[j].fighter_data = (queue[j].fighter != 0) ? queue[j].fighter->userdata : 0;
+            }
+
             // restore stale moves
             int *stale_queue = Fighter_GetStaleMoveTable(queue[0].fighter_data->ply);
             memcpy(stale_queue, &ft_state->stale_queue, sizeof(ft_state->stale_queue));
@@ -1961,6 +1994,9 @@ int Savestate_Load(Savestate *savestate)
                     // get state
                     FtStateData *ft_data = &ft_state->data[j];
                     FighterData *fighter_data = queue[j].fighter_data;
+
+                    // let go of whoever held it before the load
+                    Fighter_Untie(fighter_data);
 
                     // sleep
                     Fighter_EnterSleep(fighter, 0);
@@ -1997,6 +2033,15 @@ int Savestate_Load(Savestate *savestate)
                     thiscoll->joint_5 = joint_5;
                     thiscoll->joint_6 = joint_6;
                     thiscoll->joint_7 = joint_7;
+
+                    // on the ground the diamond reaches down to the feet; a file has a partner's from a jump, which put
+                    // her that far under the floor
+                    if (fighter_data->phys.air_state == 0)
+                    {
+                        thiscoll->ecbCurr_bot.Y = 0;
+                        thiscoll->ecbCurrCorrect_bot.Y = 0;
+                        thiscoll->ecbPrev_bot.Y = 0;
+                    }
 
                     // restore hitboxes
                     memcpy(&fighter_data->hitbox, &ft_data->hitbox, sizeof(fighter_data->hitbox));                   // copy hitbox
@@ -2041,8 +2086,12 @@ int Savestate_Load(Savestate *savestate)
 
                     // enter backed up state
                     GOBJ *anim_source = 0;
-                    if (fighter_data->flags.is_thrown == 1)
+                    if ((ft_data->flags.is_thrown == 1) && (fighter_data->grab.grab_attacker != 0))
+                    {
+                        // held by its thrower in the state loaded: his animation, and hung on his hand again
                         anim_source = fighter_data->grab.grab_attacker;
+                        Fighter_Tie(anim_source->userdata, fighter_data);
+                    }
                     Fighter_SetAllHurtboxesNotUpdated(fighter);
                     ActionStateChange(ft_data->stateFrame, ft_data->stateSpeed, -1, fighter, ft_data->state, 0, anim_source);
                     fighter_data->stateBlend = 0;
@@ -2126,6 +2175,10 @@ int Savestate_Load(Savestate *savestate)
                     // stop player SFX
                     SFX_StopAllFighterSFX(fighter_data);
 
+                    // Nana does what Popo did a moment ago: not what he did before the load
+                    if (fighter_data->flags.ms == 1)
+                        Fighter_CPUInitialize(fighter_data, Fighter_GetCPUKind(fighter_data->ply), Fighter_GetCPULevel(fighter_data->ply), 0);
+
                     // update colltest frame
                     fighter_data->coll_data.coll_test = *stc_colltest;
 
@@ -2154,6 +2207,12 @@ int Savestate_Load(Savestate *savestate)
                         GXColor *shieldColors = R13_PTR(-0x5194);
                         GXColor *shieldColor = &shieldColors[color_index];
                         JOBJ *shieldBone = fighter_data->bones[fighter_data->ftData->modelLookup[0x11]].joint;
+
+                        // a file's shield is up in name only, with no size and no answer to a hit, and one held at its start let
+                        // the first hit through: raised again as Melee raises it
+                        static void (*Fighter_RaiseShield)(GOBJ *fighter) = 0x80092450;
+                        if ((fighter_data->shield_bubble.size_mult == 0) && (fighter_data->state != ASID_GUARDOFF))
+                            Fighter_RaiseShield(fighter);
 
                         // the saved bubble's bone is a place in memory, and a file's is none: this fighter's own
                         // (a hit on a shield held as a file opened stopped the game)
@@ -2652,6 +2711,11 @@ GOBJ *Message_Display(int msg_kind, int queue_num, int msg_color, char *format, 
     va_start(args, format);
     Routine_CountMessage(queue_num, format, va_arg(args, int));
     va_end(args);
+#ifdef TM_PROBE
+    va_start(args, format);
+    Probe_Message(msg_kind, queue_num, format, va_arg(args, int));
+    va_end(args);
+#endif
 
     MsgMngrData *mgr_data = stc_msgmgr->userdata;
 
@@ -2949,6 +3013,7 @@ void Message_Destroy(GOBJ **msg_queue, int msg_num)
             this_msg_data->prev_index = i + 1; // prev position
         }
     }
+    msg_queue[MSGQUEUE_SIZE - 1] = 0; // (moved down with a full queue: left here it was destroyed a second time)
 
     return;
 }

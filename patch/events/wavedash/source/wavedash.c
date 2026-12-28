@@ -262,8 +262,8 @@ void Wavedash_Think(WavedashData *event_data, FighterData *hmn_data)
         else
         {
 
-            // catch early airdodge input
-            if (hmn_data->input.down & (PAD_TRIGGER_L | PAD_TRIGGER_R))
+            // catch early airdodge input (once in the airdodge, another press is not one)
+            if ((event_data->is_airdodge == 0) && (hmn_data->input.down & (PAD_TRIGGER_L | PAD_TRIGGER_R)))
             {
                 event_data->airdodge_frame = event_data->timer; // save airdodge frame
                 event_data->is_early_airdodge = 1;

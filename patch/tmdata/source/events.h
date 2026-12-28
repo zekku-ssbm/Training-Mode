@@ -783,6 +783,13 @@ static int *eventDataBackup;
 static EventVars **event_vars_ptr = 0x803d7054; //R13 + (-0x4730)
 static EventVars *event_vars;
 
+// where a thing is, for the program that looks in (zekku/test); nothing in a player's build
+#ifdef TM_PROBE
+#define PROBE_SHOW(n, thing) (((int *)0x81900074)[n] = (int)(thing))
+#else
+#define PROBE_SHOW(n, thing)
+#endif
+
 // EventOption option_kind definitions
 #define OPTKIND_MENU 0
 #define OPTKIND_STRING 1
