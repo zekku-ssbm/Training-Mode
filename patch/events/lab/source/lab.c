@@ -2157,7 +2157,7 @@ void InfoDisplay_Think(GOBJ *gobj)
                     }
                     case (INFDISPROW_SYSLSTICK):
                     {
-                        HSD_Pad *pad = PadGet(ply, PADGET_MASTER);
+                        HSD_Pad *pad = PadGet(fighter_data->player_controller_number, PADGET_MASTER);
                         Text_SetText(text, i, "LStick Sys: (%+.4f , %+.4f)", pad->fstickX, pad->fstickY);
                         break;
                     }
@@ -2168,7 +2168,7 @@ void InfoDisplay_Think(GOBJ *gobj)
                     }
                     case (INFDISPROW_SYSCSTICK):
                     {
-                        HSD_Pad *pad = PadGet(ply, PADGET_MASTER);
+                        HSD_Pad *pad = PadGet(fighter_data->player_controller_number, PADGET_MASTER);
                         Text_SetText(text, i, "CStick Sys: (%+.4f , %+.4f)", pad->fsubstickX, pad->fsubstickY);
                         break;
                     }
@@ -2179,7 +2179,7 @@ void InfoDisplay_Think(GOBJ *gobj)
                     }
                     case (INFDISPROW_SYSTRIGGER):
                     {
-                        HSD_Pad *pad = PadGet(ply, PADGET_MASTER);
+                        HSD_Pad *pad = PadGet(fighter_data->player_controller_number, PADGET_MASTER);
                         Text_SetText(text, i, "Trigger Sys: (%+.3f , %+.3f)", pad->ftriggerLeft, pad->ftriggerRight);
                         break;
                     }
