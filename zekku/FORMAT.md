@@ -89,7 +89,7 @@ A record:
 | 0x30 | char[32] | the step's name on screen |
 | 0x50 | 8 x char[40], char[24] | options: where, and the value |
 
-An option is named as the event's own menu names it, folders joined by ` > `: `CPU Options > Shield` = `On`. One on a page within the page named is found, too. A value is one of the option's words, or a number for one that counts. One that is not there is passed over. The on-screen displays are named `OSDs > ` and their name in the display menu: `OSDs > Act OoLag` = `On`.
+An option is named as the event's own menu names it, folders joined by ` > `: `CPU Options > Shield` = `On`. One on a page within the page named is found, too. An event from before the C ones has windows, not a menu: the window's title and one of its choices, `OoS Option` = `Up-Smash`. A value is one of the option's words, or a number for one that counts. One that is not there is passed over. The on-screen displays are named `OSDs > ` and their name in the display menu: `OSDs > Act OoLag` = `On`.
 
 ## 3. More about the moment: ZKX1
 
@@ -266,6 +266,7 @@ A try, 32 bytes, from 0x2000 on, round and round:
 | 11 | Combo Training | hits | 0 | 0 |
 | 12, 13, 14 | Act OoLag, Fastfall Timing, Act OoHitstun displays | frame | frames late | 0 |
 | 16, 17 | SDI, Powershield Training | right in a row | 0 | 0 |
-| 4, 18 to 22 | Edgeguard, Tech Chase, Laser Landing, Escape a Throw, Float Cancel, Dash Dance | the number in what the drill says of the try, or 0 | right in a row | 0 |
+| 23 | Attack on Shield | how it ended: 1 grabbed, 2 hit, 3 you hit or grabbed them, 4 their attack met nobody | the state they answered with | 0 |
+| 18 to 22 | Tech Chase, Laser Landing, Escape a Throw, Float Cancel, Dash Dance | the number in what the drill says of the try, or 0 | right in a row | 0 |
 
-An event of your own: a kind number in `Runs_Kind` (`patch/tmdata/source/routine_runs.c`) and `event_vars->Drill_Try(is_good, A, B, C)` in place of `Drill_Count`.
+4 is kept for a drill that is not in this build. An event of your own: a kind number in `Runs_Kind` (`patch/tmdata/source/routine_runs.c`) and `event_vars->Drill_Try(is_good, A, B, C)` in place of `Drill_Count`.
