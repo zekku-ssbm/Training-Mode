@@ -2377,6 +2377,11 @@ float Fighter_GetOpponentDir(FighterData *from, FighterData *to)
 
     return dir;
 }
+// A hit that does not knock down leaves the fighter in its animation, free to act once the hitstun is over
+int CPUAction_IsHitOver(FighterData *cpu_data)
+{
+    return (cpu_data->state >= ASID_DAMAGEHI1) && (cpu_data->state <= ASID_DAMAGEAIR3) && (cpu_data->flags.hitstun == 0) && (cpu_data->flags.hitlag == 0);
+}
 int CPUAction_CheckMultipleState(GOBJ *cpu, int group_kind)
 {
     static u8 grActionable[] = {ASID_WAIT, ASID_WALKSLOW, ASID_WALKMIDDLE, ASID_WALKFAST, ASID_RUN, ASID_SQUATWAIT, ASID_OTTOTTOWAIT, ASID_GUARD};
@@ -2410,6 +2415,8 @@ int CPUAction_CheckMultipleState(GOBJ *cpu, int group_kind)
         // landing
         if ((cpu_data->state == ASID_LANDING) && (cpu_data->stateFrame >= cpu_data->attr.normal_landing_lag))
             isActionable = 1;
+        if (CPUAction_IsHitOver(cpu_data))
+            isActionable = 1;
     }
     // air
     else if (group_kind == 2)
@@ -2423,6 +2430,8 @@ int CPUAction_CheckMultipleState(GOBJ *cpu, int group_kind)
                 break;
             }
         }
+        if (CPUAction_IsHitOver(cpu_data))
+            isActionable = 1;
     }
     // damage state that requires wiggling
     else if (group_kind == 3)
