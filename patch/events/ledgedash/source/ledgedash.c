@@ -19,9 +19,11 @@ static GXColor *tmgbar_colors[] = {
     &tmgbar_red,
 };
 
+#include "../../../tmdata/source/cues_menu.h"
+
 // Main Menu
 static char **LdshOptions_Start[] = {"Ledge", "Respawn Platform"};
-static char **LdshOptions_Reset[] = {"On", "Off"};
+static char **LdshOptions_Reset[] = {"On", "Off", "Swap on Success"};
 static char **LdshOptions_HUD[] = {"On", "Off"};
 static EventOption LdshOptions_Main[] = {
     // Position
@@ -42,10 +44,21 @@ static EventOption LdshOptions_Main[] = {
         .option_val = 0,                                                                                // value of this option
         .menu = 0,                                                                                      // pointer to the menu that pressing A opens
         .option_name = "Auto-Reset",                                                                    // pointer to a string
-        .desc = "Toggle the automatic resetting of the \nfighter's position after ledgedash attempts.", // string describing what this option does
+        .desc = "Toggle the automatic resetting of the \nfighter's position after ledgedash attempts.\nSwap on Success: a good one is followed by the other ledge.", // string describing what this option does
         .option_values = LdshOptions_Reset,                                                             // pointer to an array of strings
         .onOptionChange = Ledgedash_ToggleAutoReset,
     },
+    // Keep Ledge Invincibility
+    {
+        .option_kind = OPTKIND_STRING,
+        .value_num = sizeof(CueValues_OffOn) / 4,
+        .option_val = 0,
+        .option_name = "Keep Ledge Invincibility",
+        .desc = "It doesn't run out while you hang on the ledge.",
+        .option_values = CueValues_OffOn,
+    },
+    // Color Overlays
+    CUE_ROW_TINT,
     // HUD
     {
         .option_kind = OPTKIND_STRING,            // the type of option this is; menu, string list, integers list, etc
@@ -122,6 +135,8 @@ void Event_Init(GOBJ *gobj)
     stc_stage->x30 = 1;   // pan value?
     stc_stage->x34 = 130; // zoom out
     unk_cam[0x40 / 4] = 30;
+
+    event_vars->cues.on_time = 0; // (once it can be hit, it is late)
 
     // Init hitlog
     event_data->hitlog_gobj = Ledgedash_HitLogInit();
@@ -295,6 +310,16 @@ void Ledgedash_HUDThink(LedgedashData *event_data, FighterData *hmn_data)
             event_data->tip.refresh_num++;
         }
 
+        // hanging on takes nothing away: every frame of it is the first
+        if ((hmn_data->state == ASID_CLIFFWAIT) && (hmn_data->TM.state_frame >= 1) && (LdshOptions_Main[LDOPT_KEEP].option_val == 1))
+        {
+            Ledgedash_InitVariables(event_data);
+            ftCommonData *ftcommon = *stc_ftcommon;
+            if (hmn_data->hurtstatus.ledge_intang_left == 0)
+                Fighter_ApplyIntang(Fighter_GetGObj(0), ftcommon->cliff_invuln_time);
+            hmn_data->hurtstatus.ledge_intang_left = ftcommon->cliff_invuln_time;
+        }
+
         int curr_frame = event_data->hud.timer;
 
         // update action log
@@ -409,6 +434,7 @@ void Ledgedash_HUDThink(LedgedashData *event_data, FighterData *hmn_data)
             // output remaining GALINT
             void *matanim;
             Text *text_galint = event_data->hud.text_galint;
+            event_data->was_good = (hmn_data->hurtstatus.ledge_intang_left > 0);
             if (hmn_data->hurtstatus.ledge_intang_left > 0)
             {
                 SFX_Play(303);
@@ -449,7 +475,7 @@ void Ledgedash_HUDCamThink(GOBJ *gobj)
 {
 
     // if HUD enabled and not paused
-    if ((LdshOptions_Main[2].option_val == 0) && (Pause_CheckStatus(1) != 2))
+    if ((LdshOptions_Main[LDOPT_HUD].option_val == 0) && (Pause_CheckStatus(1) != 2))
     {
         CObjThink_Common(gobj);
     }
@@ -463,7 +489,7 @@ void Ledgedash_ResetThink(LedgedashData *event_data, GOBJ *hmn)
     JOBJ *hud_jobj = event_data->hud.gobj->hsd_object;
 
     // check if enabled and ledge exists
-    if ((LdshOptions_Main[1].option_val == 0) && (event_data->ledge_line != -1))
+    if ((LdshOptions_Main[LDOPT_RESET].option_val != LDRESET_OFF) && (event_data->ledge_line != -1))
     {
 
         // check if reset timer is set
@@ -475,6 +501,8 @@ void Ledgedash_ResetThink(LedgedashData *event_data, GOBJ *hmn)
             // if reset timer is up, go back to ledge
             if (event_data->reset_timer == 0)
             {
+                if (event_data->was_good && (LdshOptions_Main[LDOPT_RESET].option_val == LDRESET_SWAP))
+                    Ledgedash_SwapLedge(event_data);
                 Fighter_PlaceOnLedge(event_data, hmn, event_data->ledge_line, (float)event_data->ledge_dir);
             }
         }
@@ -543,7 +571,7 @@ void Ledgedash_ToggleAutoReset(GOBJ *menu_gobj, int value)
     LedgedashData *event_data = event_vars->event_gobj->userdata;
 
     // enable camera
-    if (value == 0)
+    if (value != LDRESET_OFF)
         event_data->cam->kind = 0;
     // disable camera
     else
@@ -733,6 +761,29 @@ void Ledgedash_ChangeLedgeThink(LedgedashData *event_data, GOBJ *hmn)
 
     return;
 }
+// The ledge that faces the other way, the nearest one on that side
+void Ledgedash_SwapLedge(LedgedashData *event_data)
+{
+    CollVert *collvert = *stc_collvert;
+    CollLine *collline = *stc_collline;
+    int to = event_data->ledge_dir; // (one at a left end is held facing right, and the other one is to its right)
+    int line = event_data->ledge_line;
+    float dir = event_data->ledge_dir;
+    for (int i = 0; i < 8; i++)
+    {
+        CollLineInfo *info = collline[line].info;
+        line = Ledge_Find(to, collvert[(dir > 0) ? info->vert_prev : info->vert_next].pos_curr.X, &dir);
+        if (line == -1)
+            return; // (this stage has none)
+        if (dir != event_data->ledge_dir)
+        {
+            event_data->ledge_line = line;
+            event_data->ledge_dir = dir;
+            return;
+        }
+    }
+    return;
+}
 int Ledge_Find(int search_dir, float xpos_start, float *ledge_dir)
 {
 
@@ -912,7 +963,7 @@ void Fighter_PlaceOnLedge(LedgedashData *event_data, GOBJ *hmn, int line_index, 
     hmn_data->flags.used_tether = 0;
 
     // check if starting on ledge
-    if (LdshMenu_Main.options[0].option_val == 0)
+    if (LdshMenu_Main.options[LDOPT_START].option_val == 0)
     {
 
         // init refresh num
@@ -1169,7 +1220,7 @@ void Tips_Toggle(GOBJ *menu_gobj, int value)
 void Tips_Think(LedgedashData *event_data, FighterData *hmn_data)
 {
 
-    if (LdshOptions_Main[3].option_val == 0)
+    if (LdshOptions_Main[LDOPT_TIPS].option_val == 0)
     {
 
         // check for early fall input in cliffcatch

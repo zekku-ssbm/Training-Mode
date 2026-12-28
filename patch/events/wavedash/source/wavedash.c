@@ -1,6 +1,8 @@
 #include "wavedash.h"
 static char nullString[] = " ";
 
+#include "../../../tmdata/source/cues_menu.h"
+
 // Main Menu
 static char **WdOptions_Target[] = {"Off", "On"};
 static char **WdOptions_HUD[] = {"On", "Off"};
@@ -16,6 +18,8 @@ static EventOption WdOptions_Main[] = {
         .option_values = WdOptions_Target,                             // pointer to an array of strings
         .onOptionChange = 0,
     },
+    // Short hop or full
+    CUE_ROW_HOP(1),
     // HUD
     {
         .option_kind = OPTKIND_STRING,           // the type of option this is; menu, string list, integers list, etc
@@ -87,6 +91,8 @@ void Event_Init(GOBJ *gobj)
 
     // get l-cancel assets
     event_data->assets = File_GetSymbol(event_vars->event_archive, "wdshData");
+
+    event_vars->cues.hop = 1; // (its row is on from the start)
 
     // create HUD
     Wavedash_Init(event_data);
@@ -291,7 +297,7 @@ void Wavedash_Think(WavedashData *event_data, FighterData *hmn_data)
                 event_data->wd_succeeded++;
 
                 // check for perfect
-                //if (WdOptions_Main[0].option_val == 0)
+                //if (WdOptions_Main[WDOPT_TARGET].option_val == 0)
                 {
                     if (event_data->airdodge_frame == ((int)hmn_data->attr.jump_startup_time + 1))
                         SFX_Play(303);
@@ -466,7 +472,7 @@ void Wavedash_HUDCamThink(GOBJ *gobj)
 {
 
     // if HUD enabled and not paused
-    if ((WdOptions_Main[1].option_val == 0) && (Pause_CheckStatus(1) != 2))
+    if ((WdOptions_Main[WDOPT_HUD].option_val == 0) && (Pause_CheckStatus(1) != 2))
     {
         CObjThink_Common(gobj);
     }
@@ -523,7 +529,7 @@ void Target_Manager(WavedashData *event_data, FighterData *hmn_data)
 {
     GOBJ *target_gobj = event_data->target.gobj;
 
-    switch (WdOptions_Main[0].option_val)
+    switch (WdOptions_Main[WDOPT_TARGET].option_val)
     {
     case (0): // off
     {
@@ -831,7 +837,7 @@ Tips_Think(WavedashData *event_data, FighterData *hmn_data)
 {
 
     // only if enabled
-    if (WdOptions_Main[2].option_val == 0)
+    if (WdOptions_Main[WDOPT_TIPS].option_val == 0)
     {
 
         // shield after wavedash

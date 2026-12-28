@@ -716,6 +716,19 @@ typedef struct Routine
     u16 lead;     // your own game plays this many frames more before the controller is yours, the event's to say
     u16 lead_all; // of this many
 } Routine;
+// What the player's fighter is told of, by sound, color or word (cues.c)
+typedef struct Cues
+{
+    char mark[8];         // "ZKCUES", put here as the match runs, for a program outside to find
+    s8 on_time;           // frames to act in that are not late, -1 is as many as a drill's right
+    u8 fastfall_sound;    //
+    u8 act_sound;         //
+    u8 tint;              //
+    u8 hop;               //
+    u8 tint_now;          // CueTint, for a look from outside
+    u8 hop_was;           // the last jump: 1 full, 2 short
+    u32 played;           // sounds so far
+} Cues;
 typedef struct EventVars
 {
     EventDesc *event_desc;                                                                   // event information
@@ -736,6 +749,8 @@ typedef struct EventVars
     Routine routine; // after the original's, so events built before it still read the fields above
     void (*Drill_Count)(int is_good); // a drill's try is over: right or not (zekku/FORMAT.md)
     void (*Drill_Try)(int is_good, int v0, int v1, int v2); // and with numbers of its own
+    Cues cues;
+    void (*Cues_TintItem)(GOBJ *item, int is_intang);
 } EventVars;
 
 // Function prototypes
@@ -1001,6 +1016,9 @@ void Routine_Count(int is_good);
 void Routine_Try(int is_good, int v0, int v1, int v2);
 void Routine_Tally(int is_good);
 void Runs_Find();
+void Cues_Init();
+void Cues_Reset();
+void Cues_TintItem(GOBJ *item, int is_intang);
 void Runs_Finish();
 char *GetEventName(int page, int event);
 int GetPageEventNum(int page);

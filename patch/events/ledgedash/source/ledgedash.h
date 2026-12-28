@@ -1,6 +1,22 @@
 #include "../../../../MexTK/mex.h"
 #include "../../../tmdata/source/events.h"
 
+enum LdshOption
+{
+    LDOPT_START,
+    LDOPT_RESET,
+    LDOPT_KEEP,
+    LDOPT_TINT,
+    LDOPT_HUD,
+    LDOPT_TIPS,
+};
+enum LdshReset
+{
+    LDRESET_ON,
+    LDRESET_OFF,
+    LDRESET_SWAP,
+};
+
 typedef struct LedgedashData LedgedashData;
 typedef struct LedgedashAssets LedgedashAssets;
 typedef struct LdshHitlogData LdshHitlogData;
@@ -18,6 +34,7 @@ struct LedgedashData
     s16 ledge_line;
     s16 ledge_dir;
     s16 reset_timer;
+    u8 was_good; // the last ledgedash
     GOBJ *hitlog_gobj;
     CameraBox *cam;
     struct
@@ -92,4 +109,5 @@ GOBJ *Ledgedash_HitLogInit();
 void Ledgedash_HitLogGX(GOBJ *gobj, int pass);
 void RebirthWait_Phys(GOBJ *fighter);
 int RebirthWait_IASA(GOBJ *fighter);
+void Ledgedash_SwapLedge(LedgedashData *event_data);
 int Ledge_Find(int search_dir, float xpos_start, float *ledge_dir);

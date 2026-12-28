@@ -1321,6 +1321,7 @@ static EventVars stc_event_vars = {
     .savestate = 0,
     .Drill_Count = Routine_Count,
     .Drill_Try = Routine_Try,
+    .Cues_TintItem = Cues_TintItem,
 };
 static Savestate *stc_savestate;
 static EventDesc *static_eventInfo;
@@ -1550,6 +1551,7 @@ void EventLoad()
     stc_event_vars.savestate = stc_savestate;
 
     Routine_MatchStart();
+    Cues_Init();
 
     // disable hazards if enabled
     if (event_desc->disable_hazards == 1)
@@ -1608,6 +1610,7 @@ void EventUpdate()
 #include "routine_runs.c"
 #include "routine.c"
 #include "routine_css.c"
+#include "cues.c"
 
 //////////////////////
 /// Hook Functions ///
@@ -1924,6 +1927,7 @@ int Savestate_Save(Savestate *savestate)
 }
 int Savestate_Load(Savestate *savestate)
 {
+    Cues_Reset();
     typedef struct BackupQueue
     {
         GOBJ *fighter;
