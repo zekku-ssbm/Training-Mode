@@ -121,32 +121,5 @@ static int Techs_Reaction(TechsMove *move, int readable)
     return ((move->moved != 0) && (later >= TECHS_REACTION)) ? later : 0;
 }
 
-////////////////////////
-// The game's limits  //
-////////////////////////
-
-// A press for a tech counts for 20 frames. Another one within 40 frames of it counts for nothing.
-#define TECHS_LOCKOUT 40
 #define TECHS_LIE 30  // frames they lie still at most (the game itself gets a fighter up after 220)
 #define TECHS_SAFE 20 // frames nothing can hit a tech, the same for every fighter: the last one of them
-
-typedef struct TechsLimit
-{
-    int until; // no tech before this frame
-} TechsLimit;
-
-// They teched: the press for it blocks the next. lockout: how much of that the player wants, 0 to 40
-static void Techs_LimitAfterTech(TechsLimit *limit, int now, int lockout)
-{
-    if (limit->until < now + lockout)
-        limit->until = now + lockout;
-}
-// They were hit out of the fall with the press for the landing just made
-static void Techs_LimitEarlyPress(TechsLimit *limit, int now)
-{
-    limit->until = now + TECHS_LOCKOUT;
-}
-static int Techs_CanTech(TechsLimit *limit, int now)
-{
-    return now >= limit->until;
-}

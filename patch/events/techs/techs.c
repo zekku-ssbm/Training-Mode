@@ -25,8 +25,6 @@ enum TechsOption
     TECHSOPT_UPAWAY,
     TECHSOPT_ATTACK,
     TECHSOPT_LIE,
-    TECHSOPT_LOCKOUT,
-    TECHSOPT_EARLY,
 };
 // what they do, in the order of their chances
 enum TechsTech
@@ -81,8 +79,6 @@ static EventOption TechsOptions[] = {
     TECHS_NUMBER("Roll Away", "Chance, next to the other three.", 100, 25, "%d%%"),
     TECHS_NUMBER("Getup Attack", "Chance, next to the other three.", 100, 25, "%d%%"),
     TECHS_NUMBER("Lie Still", "Chance to wait up to 30 frames\nbefore the getup.", 100, TECHS_LIE_FIRST, "%d%%"),
-    TECHS_NUMBER("Tech Lockout", "No tech this soon after their last.", TECHS_LOCKOUT, 0, "%d Frames"),
-    TECHS_NUMBER("Early Press", "Hit while tumbling: chance they had\npressed and can't tech for 40 frames.", 100, 0, "%d%%"),
 };
 static EventMenu TechsMenu = {
     .name = "Tech Options",
@@ -97,12 +93,10 @@ static struct Techs
     int lie;         // frames they lie there before it
     int is_new;      // the options changed: settled again
     int is_watch;    // the event's to say: a recording is watched, everything is seen
-    TechsLimit limit;
     // what the opponent was on the frame before
     int state;
     int timer;
     int hitlag;
-    int is_free;     // tumbling with no stun left
     int group;       // TechsGroup of what it does now
     int option;      // which of the group
     int frame;       // of it, from 1
@@ -125,8 +119,7 @@ void Techs_OnChange(GOBJ *menu_gobj, int value)
 {
     int is_random = (Techs_Get(TECHSOPT_TECH) == 0);
     int chances = Techs_Get(TECHSOPT_PLACE) + Techs_Get(TECHSOPT_TOWARD) + Techs_Get(TECHSOPT_AWAY);
-    int can_miss = (is_random && ((Techs_Get(TECHSOPT_MISS) != 0) || (chances == 0))) || (Techs_Get(TECHSOPT_TECH) == 4) ||
-                   (Techs_Get(TECHSOPT_LOCKOUT) != 0) || (Techs_Get(TECHSOPT_EARLY) != 0);
+    int can_miss = (is_random && ((Techs_Get(TECHSOPT_MISS) != 0) || (chances == 0))) || (Techs_Get(TECHSOPT_TECH) == 4);
     TechsOptions[TECHSOPT_EXTRA].disable = (Techs_Get(TECHSOPT_HIDE) != TECHSHIDE_ON);
     TechsOptions[TECHSOPT_HIDEUP].disable = (Techs_Get(TECHSOPT_HIDE) == TECHSHIDE_OFF) || (can_miss == 0);
     for (int i = TECHSOPT_PLACE; i <= TECHSOPT_MISS; i++)
@@ -202,7 +195,7 @@ void Techs_Fall(FighterData *data, FighterData *other)
     if (Techs_IsTumbling(data->state) == 0)
         return;
 
-    int is_tech = (techs.tech != TECH_MISS) && (data->flags.hitlag == 0) && Techs_CanTech(&techs.limit, event_vars->game_timer);
+    int is_tech = (techs.tech != TECH_MISS) && (data->flags.hitlag == 0);
     data->input.timer_LR = is_tech ? 0 : -1;
     data->input.sinceRapidLR = -1;
 
@@ -305,8 +298,6 @@ void Techs_Last(GOBJ *gobj)
     int now = event_vars->game_timer;
     int is_next = (now == techs.timer + 1); // else another moment was loaded, or the match has just begun
     int was = techs.state;
-    if (is_next == 0)
-        techs.limit.until = 0;
 
     if (techs.kind != data->kind)
     {
@@ -319,12 +310,9 @@ void Techs_Last(GOBJ *gobj)
     if (is_hit || techs.is_new || (is_next == 0) || (Techs_IsTumbling(data->state) && (Techs_IsTumbling(was) == 0)))
     {
         techs.is_new = 0;
-        if (is_hit && is_next && techs.is_free && (HSD_Randi(100) < Techs_Get(TECHSOPT_EARLY)))
-            Techs_LimitEarlyPress(&techs.limit, now);
         Techs_Choose();
     }
     techs.hitlag = data->flags.hitlag;
-    techs.is_free = Techs_IsTumbling(data->state) && (data->flags.hitstun == 0);
 
     // which tech or getup, and which frame of it
     int option = 0;
@@ -336,8 +324,6 @@ void Techs_Last(GOBJ *gobj)
     {
         techs.frame = 0;
         techs.is_seen = (is_next == 0); // (its beginning was not seen)
-        if ((group == TECHSGROUP_TECH) && is_next)
-            Techs_LimitAfterTech(&techs.limit, now, Techs_Get(TECHSOPT_LOCKOUT));
     }
     techs.frame++;
     techs.group = group;

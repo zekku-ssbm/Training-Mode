@@ -118,21 +118,6 @@ static void Moved()
     }
 }
 
-static void Limits()
-{
-    for (int lockout = 0; lockout <= 40; lockout++)
-    {
-        TechsLimit limit = {0};
-        Check(Techs_CanTech(&limit, 100), "the first one can be teched");
-        Techs_LimitAfterTech(&limit, 100, lockout);
-        for (int now = 100; now < 160; now++)
-            Check(Techs_CanTech(&limit, now) == (now >= 100 + lockout), "none for so long after a tech");
-        Techs_LimitEarlyPress(&limit, 200);
-        Techs_LimitAfterTech(&limit, 200, lockout);
-        Check((Techs_CanTech(&limit, 239) == 0) && Techs_CanTech(&limit, 240), "a press too early blocks 40 frames");
-    }
-}
-
 int main()
 {
     int sets[][8] = {{25, 25, 25, 25}, {0, 0, 0, 0}, {100, 0, 0, 0}, {0, 0, 0, 100}, {40, 10, 20, 30}, {1, 1, 2, 0}, {100, 100, 100, 1}, {3, 0, 0, 97}};
@@ -153,7 +138,6 @@ int main()
     }
     Seen();
     Moved();
-    Limits();
     Check((Techs_Side(-5, 5) == 1) && (Techs_Side(5, -5) == -1), "toward is where the other one stands");
     printf("%d checks, %d wrong\n", checks, fails);
     return fails != 0;

@@ -51,8 +51,6 @@ One page, the same in Tech Chase and in the Lab (`CPU Options > Tech Options`). 
 | `Tech in Place`, `Tech Toward`, `Tech Away`, `Missed Tech` | 0 to 100 (25 each) | chances next to each other, they need not add up to 100. For `Tech Option` Random |
 | `Stand`, `Roll Toward`, `Roll Away`, `Getup Attack` | 0 to 100 (25 each) | the same for `Get Up Option` Random |
 | `Lie Still` | 0 to 100 (0) | how often they wait before the getup, 1 to 30 frames |
-| `Tech Lockout` | 0 to 40 frames (0) | no tech so soon after their last one's landing. The game allows a press every 40 frames |
-| `Early Press` | 0 to 100 (0) | hit while tumbling, with no stun left: how often they had pressed already and can't tech for 40 frames |
 
 Toward and away are judged from where you are as they touch the ground.
 
