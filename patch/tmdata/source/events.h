@@ -751,6 +751,7 @@ typedef struct EventVars
     void (*Drill_Try)(int is_good, int v0, int v1, int v2); // and with numbers of its own
     Cues cues;
     void (*Cues_TintItem)(GOBJ *item, int is_intang);
+    int is_plain_save; // a save state is the fighters only: loading one leaves the clock alone, and neither makes a sound
 } EventVars;
 
 // Function prototypes

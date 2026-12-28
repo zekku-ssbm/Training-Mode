@@ -192,6 +192,22 @@ int Routine_SetOldOption(char *where, char *value)
     return 0;
 }
 
+// A row of a menu by its name, or by the name of the page it goes to (such a row may say more)
+EventOption *Routine_FindRow(EventMenu *menu, char *name, int length)
+{
+    EventOption *found = 0;
+    for (int i = 0; i < menu->option_num; i++)
+    {
+        EventOption *option = &menu->options[i];
+        char *page = (option->menu != 0) ? option->menu->name : 0;
+        if ((page != 0) && (found == 0) && (strncmp(page, name, length) == 0) && (page[length] == 0))
+            found = option;
+        if ((option->option_name != 0) && (strncmp(option->option_name, name, length) == 0) && (option->option_name[length] == 0))
+            found = option;
+    }
+    return found;
+}
+
 // Sets an option as the event's own menu does: "CPU Options > Shield" = "On", or a number for one that counts
 void Routine_SetOption(char *where, char *value)
 {
@@ -212,12 +228,12 @@ void Routine_SetOption(char *where, char *value)
         while ((where[length] != 0) && (strncmp(&where[length], " > ", 3) != 0))
             length++;
 
-        EventOption *option = 0;
-        for (int i = 0; i < menu->option_num; i++)
+        EventOption *option = Routine_FindRow(menu, where, length);
+        // a folder may be left out of the way to a page: "Range 2 > Tech Option"
+        for (int i = 0; (i < menu->option_num) && (option == 0) && (where[length] != 0); i++)
         {
-            char *name = menu->options[i].option_name;
-            if ((name != 0) && (strncmp(name, where, length) == 0) && (name[length] == 0))
-                option = &menu->options[i];
+            if (menu->options[i].menu != 0)
+                option = Routine_FindRow(menu->options[i].menu, where, length);
         }
         if (option == 0)
             option = Routine_FindOnPages(menu, where, length);
@@ -488,7 +504,6 @@ enum ROUTINE_OLD
 {
     ROUTINEOLD_ROW = 1, // every hit that meets you: right when the event's own score, what was right in a row, goes up
     ROUTINEOLD_TECH,  // every hit you take: right when you tech it
-    ROUTINEOLD_COMBO, // every combo of yours: right when it kills
     ROUTINEOLD_SHIELD, // every hit of yours on their shield: right when their answer doesn't get you (routine_shield.h)
     ROUTINEOLD_RUN,   // the event's own time: right when it beats the ones before it in this step
 };
@@ -499,8 +514,6 @@ int Routine_OldKind(EventDesc *event)
         return ROUTINEOLD_ROW;
     if ((event == &AmsahTech) || (event == &Ledgetech))
         return ROUTINEOLD_TECH;
-    if (event == &Combo)
-        return ROUTINEOLD_COMBO;
     if (event == &AttackOnShield)
         return ROUTINEOLD_SHIELD;
     if ((event == &Eggs) || (event == &Multishine))
@@ -624,25 +637,6 @@ void Routine_OldThink()
         }
         else if (is_hit)
             routine_old_open = 1;
-        break;
-    }
-    case (ROUTINEOLD_COMBO):
-    {
-        GOBJ *cpu = Fighter_GetGObj(1);
-        if (cpu == 0)
-            break;
-        int cpu_state = ((FighterData *)cpu->userdata)->state;
-        int is_kill = (cpu_state < ASID_REBIRTH);
-        if (routine_old_open && (is_kill || (score == 0)))
-        {
-            Routine_Try(is_kill, routine_old_was, 0, 0);
-            routine_old_open = 0;
-            routine_old_was = 0;
-        }
-        else if ((score > 0) && (is_kill == 0) && (cpu_state > ASID_REBIRTHWAIT))
-            routine_old_open = 1;
-        if (score > routine_old_was)
-            routine_old_was = score; // (its hits)
         break;
     }
     case (ROUTINEOLD_SHIELD):

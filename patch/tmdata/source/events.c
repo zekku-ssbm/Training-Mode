@@ -223,7 +223,7 @@ static EventMatchData Combo_MatchData = {
     .hideGo = true,
     .hideReady = true,
     .isCreateHUD = true,
-    .isDisablePause = false,
+    .isDisablePause = true,
     // byte 0x3
     .timerRunOnPause = false,   // 0x01
     .isHidePauseHUD = true,     // 0x02
@@ -251,7 +251,7 @@ static EventDesc Combo = {
     .eventName = "Combo Training\n",
     .eventDescription = "L+DPad adjusts percent | DPadDown moves CPU\nDPad right/left saves and loads positions.",
     .eventTutorial = "TvLC",
-    .eventFile = 0,
+    .eventFile = "EvCmbo",
     .isChooseCPU = true,
     .isSelectStage = true,
     .use_savestates = false,
@@ -1533,6 +1533,7 @@ void EventLoad()
     eventDataBackup = calloc(EVENT_DATASIZE);
     stc_savestate->is_exist = 0;
     stc_event_vars.savestate = stc_savestate;
+    stc_event_vars.is_plain_save = 0;
 
     Routine_MatchStart();
     Cues_Init();
@@ -1889,7 +1890,8 @@ int Savestate_Save(Savestate *savestate)
     if (isSaved == 1)
     {
         // play sfx
-        SFX_PlayCommon(1);
+        if (stc_event_vars.is_plain_save == 0)
+            SFX_PlayCommon(1);
 
         // if not in frame advance, flash screen. I wrote it like this because the second condition kept getting optimized out
         if ((Pause_CheckStatus(0) != 1))
@@ -2260,14 +2262,17 @@ int Savestate_Load(Savestate *savestate)
     {
 
         // restore frame
-        Match *match = stc_match;
-        match->time_frames = savestate->frame;
-        stc_event_vars.game_timer = savestate->frame;
+        if (stc_event_vars.is_plain_save == 0)
+        {
+            Match *match = stc_match;
+            match->time_frames = savestate->frame;
+            stc_event_vars.game_timer = savestate->frame;
 
-        // update timer
-        int frames = match->time_frames - 1; // this is because the scenethink function runs once before the gobj procs do
-        match->time_seconds = frames / 60;
-        match->time_ms = frames % 60;
+            // update timer
+            int frames = match->time_frames - 1; // this is because the scenethink function runs once before the gobj procs do
+            match->time_seconds = frames / 60;
+            match->time_ms = frames % 60;
+        }
 
         // restore event data
         memcpy(stc_event_vars.event_gobj->userdata, &savestate->event_data, sizeof(savestate->event_data));
@@ -2356,7 +2361,8 @@ int Savestate_Load(Savestate *savestate)
         }
 
         // play sfx
-        SFX_PlayCommon(0);
+        if (stc_event_vars.is_plain_save == 0)
+            SFX_PlayCommon(0);
     }
 
 #if TM_DEBUG > 0
@@ -4352,7 +4358,8 @@ void EventMenu_UpdateText(GOBJ *gobj, EventMenu *menu)
         // if this option is a menu or function
         else if ((currOption->option_kind == OPTKIND_MENU) || (currOption->option_kind == OPTKIND_FUNC))
         {
-            Text_SetText(text, i, &nullString);
+            // what is set behind it, where the event says so
+            Text_SetText(text, i, (currOption->option_values != 0) ? *currOption->option_values : &nullString);
 
             // show arrow
             //JOBJ_ClearFlags(menuData->row_joints[i][1], JOBJ_HIDDEN);

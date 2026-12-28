@@ -69,7 +69,7 @@ A card file of game `GTME`, company `01`, name `ZKROUTINE`, not scrambled as Mel
 |---|---|---|
 | 0x0 | char[4] | `ZKD1` |
 | 0x4 | u16 | number of records, 40 at most |
-| 0x6 | u16 | size of a record, 0x250 |
+| 0x6 | u16 | size of a record: 0x50 and 64 for each option it has room for, 24 at most. 0x250 with 8 |
 | 0x20 | | the records |
 
 A record:
@@ -77,7 +77,7 @@ A record:
 | At | | |
 |---|---|---|
 | 0x00 | u8 | step number, in one order with the recordings' |
-| 0x01 | u8 | number of options, 8 at most |
+| 0x01 | u8 | number of options |
 | 0x02 | u16 | seconds, 0 is none |
 | 0x04 | u8 | fighter, Melee's character select number; 0xFF the event's own |
 | 0x05 | u8 | costume |
@@ -87,9 +87,9 @@ A record:
 | 0x0A | u8 | frames late that still count as right, where the drill counts a timing |
 | 0x10 | char[32] | the event, by its name in the menu |
 | 0x30 | char[32] | the step's name on screen |
-| 0x50 | 8 x char[40], char[24] | options: where, and the value |
+| 0x50 | char[40], char[24] each | options: where, and the value |
 
-An option is named as the event's own menu names it, folders joined by ` > `: `CPU Options > Shield` = `On`. One on a page within the page named is found, too. An event from before the C ones has windows, not a menu: the window's title and one of its choices, `OoS Option` = `Up-Smash`. A value is one of the option's words, or a number for one that counts. One that is not there is passed over. The on-screen displays are named `OSDs > ` and their name in the display menu: `OSDs > Act OoLag` = `On`.
+An option is named as the event's own menu names it, folders joined by ` > `: `CPU Options > Shield` = `On`. A folder goes by its row or by the name on its page, and the one before it may be left out: `Range 2 > Tech Option`. One on a page within the page named is found, too. An event from before the C ones has windows, not a menu: the window's title and one of its choices, `OoS Option` = `Up-Smash`. A value is one of the option's words, or a number for one that counts. One that is not there is passed over. The on-screen displays are named `OSDs > ` and their name in the display menu: `OSDs > Act OoLag` = `On`.
 
 ## 3. More about the moment: ZKX1
 
@@ -263,7 +263,7 @@ A try, 32 bytes, from 0x2000 on, round and round:
 | 5, 7 | Eggs-ercise, Shined Blind | how many | the best before in this step | 0 |
 | 8, 9 | Amsah-Tech, Ledge-Tech Training | 0 | 0 | 0 |
 | 10 | Reversal Training, Act OoS Frame display | frames late | state | 0 |
-| 11 | Combo Training | hits | 0 | 0 |
+| 11 | Combo Training; right is a KO, or its Goal | hits | right in a row, with a Goal | 0 |
 | 12, 13, 14 | Act OoLag, Fastfall Timing, Act OoHitstun displays | frame | frames late | 0 |
 | 16, 17 | SDI, Powershield Training | right in a row | 0 | 0 |
 | 23 | Attack on Shield | how it ended: 1 grabbed, 2 hit, 3 you hit or grabbed them, 4 their attack met nobody | the state they answered with | 0 |

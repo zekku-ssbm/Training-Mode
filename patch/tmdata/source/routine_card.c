@@ -5,7 +5,7 @@
 // the drills' file (zekku/FORMAT.md)
 #define ROUTINE_FILE "ZKROUTINE"
 #define ROUTINE_FILE_MAGIC 0x5A4B4431 // ZKD1
-#define ROUTINE_OPTIONS 8
+#define ROUTINE_OPTIONS 24 // at most; the file says how many its records have room for
 typedef struct RoutineDrill
 {
     u8 place;
@@ -26,7 +26,8 @@ typedef struct RoutineDrill
         char where[40];
         char value[24];
     } options[ROUTINE_OPTIONS];
-} RoutineDrill; // 0x250
+} RoutineDrill;
+#define ROUTINE_RECORD(options) (0x50 + ((options) * 64))
 #define ROUTINE_FILE_FIRST 0x20 // where the records begin
 static RoutineDrill routine_drill; // the one that is on
 #define ROUTINE_VERS 1
@@ -149,12 +150,16 @@ int RoutineCard_DrillRecord(int n, RoutineDrill *drill)
     int got = 0;
     if (CARDOpen(0, ROUTINE_FILE, &info) != CARD_RESULT_READY)
         return 0;
-    if (RoutineCard_ReadAt(&info, &head, 0, sizeof(head)) && (head.magic == ROUTINE_FILE_MAGIC) && (head.size == sizeof(RoutineDrill)))
+    if (RoutineCard_ReadAt(&info, &head, 0, sizeof(head)) && (head.magic == ROUTINE_FILE_MAGIC) && (head.size >= ROUTINE_RECORD(0)) &&
+        (head.size <= ROUTINE_RECORD(ROUTINE_OPTIONS)))
     {
         if (n == -1)
             got = head.num;
         else if (n < head.num)
-            got = RoutineCard_ReadAt(&info, drill, ROUTINE_FILE_FIRST + (n * sizeof(RoutineDrill)), sizeof(RoutineDrill));
+        {
+            memset(drill, 0, sizeof(RoutineDrill));
+            got = RoutineCard_ReadAt(&info, drill, ROUTINE_FILE_FIRST + (n * head.size), head.size);
+        }
     }
     CARDClose(&info);
     return got;

@@ -12,6 +12,9 @@
 #define DRILL_SETTLE 30 // frames a match runs before its first round: the fighters have landed, the stage is up
 #define DRILL_GXLINK 18
 #define DRILL_FARGROUND 1000
+#ifndef DRILL_BOX_X
+#define DRILL_BOX_X 13 // beside the tip box a routine says its steps in
+#endif
 
 void Drill_CamThink(GOBJ *gobj);
 void Drill_Restart(GOBJ *menu_gobj);
@@ -54,6 +57,7 @@ static struct Drill
     int row;         // right ones in a row
     int best;        // the longest row
     int judged;      // times a try was judged, for whoever looks from outside
+    int is_hidden;   // the box is not drawn
     int floor;       // the stage's main floor: its collision line,
     Vec3 middle;     // its middle,
     Vec3 left;       // and its ends
@@ -181,17 +185,9 @@ float Drill_KeepOnFloor(float x, float margin)
     return x;
 }
 
-// Puts a player's fighters somewhere: on the floor (y 0) or above it, falling
-void Drill_Place(int ply, float x, float y, float facing)
+// Puts a player's fighters somewhere: on a line of the stage (y 0) or above it, falling
+void Drill_PlaceAt(int ply, Vec3 pos, int line, float y, float facing)
 {
-    Vec3 pos;
-    int line;
-    if (Drill_FindGround(x, drill.middle.Y + 8, drill.middle.Y - 40, &pos, &line) == 0)
-    {
-        pos = drill.middle;
-        pos.X = x;
-        line = drill.floor;
-    }
     pos.Y += y;
     pos.Z = 0;
 
@@ -219,9 +215,24 @@ void Drill_Place(int ply, float x, float y, float facing)
             Fighter_EnterDamageFall(fighter);
         }
 
-        data->coll_data.topN_Curr = data->phys.pos;
-        Coll_ECBCurrToPrev(&data->coll_data);
+        // they did not come here from anywhere: a ground they were on or fell to a frame ago is no part of it, or they
+        // stand in the floor for some frames (Battlefield)
+        CollData *coll = &data->coll_data;
+        coll->topN_Curr = data->phys.pos;
+        coll->topN_CurrCorrect = data->phys.pos;
+        coll->topN_Prev = data->phys.pos;
+        coll->topN_Proj = data->phys.pos;
+        coll->coll_test = *stc_colltest;
+        ((JOBJ *)fighter->hsd_object)->trans = data->phys.pos;
+        if (y != 0)
+            Coll_ECBCurrToPrev(coll);
         data->cb.Coll(fighter);
+        if (y == 0)
+        {
+            Fighter_SetGrounded(data);
+            data->phys.pos = pos;
+            coll->topN_Curr = pos;
+        }
 
         Fighter_UpdateCameraBox(fighter);
         data->cameraBox->boundleft_curr = data->cameraBox->boundleft_proj;
@@ -236,6 +247,21 @@ void Drill_Place(int ply, float x, float y, float facing)
         }
     }
 
+    return;
+}
+
+// The same on the main floor
+void Drill_Place(int ply, float x, float y, float facing)
+{
+    Vec3 pos;
+    int line;
+    if (Drill_FindGround(x, drill.middle.Y + 8, drill.middle.Y - 40, &pos, &line) == 0)
+    {
+        pos = drill.middle;
+        pos.X = x;
+        line = drill.floor;
+    }
+    Drill_PlaceAt(ply, pos, line, y, facing);
     return;
 }
 
@@ -392,7 +418,7 @@ void Drill_ClearCount(GOBJ *menu_gobj)
 void Drill_CamThink(GOBJ *gobj)
 {
     // not over the menu
-    if (Pause_CheckStatus(1) != 2)
+    if ((Pause_CheckStatus(1) != 2) && (drill.is_hidden == 0))
         CObjThink_Common(gobj);
     return;
 }
@@ -413,7 +439,7 @@ void Drill_CreateBox()
     box->scale.X = 4.6;
     box->scale.Y = 3.6;
     box->scale.Z = 3;
-    box->trans.X = 13; // beside the tip box a routine says its steps in
+    box->trans.X = DRILL_BOX_X;
     box->trans.Y = 17;
     JOBJ *bar;
     JOBJ_GetChild(box, &bar, 4, -1);

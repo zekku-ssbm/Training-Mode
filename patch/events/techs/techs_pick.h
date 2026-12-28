@@ -1,5 +1,5 @@
 // What a fighter knocked to the ground does and how much of it is seen, as rules alone: no call of the game's in
-// here, so they are tested on a PC (zekku/tests/techs_test.c).
+// here, so they are tested on a PC (zekku/test/techs_test.c).
 
 #include "techs_frames.h"
 
