@@ -30,6 +30,7 @@ PARTS = [  # folder, sources, symbol, base .dat (None: it has no models of its o
   ('patch/events/lcancel/', ['lcancel.c'], 'evFunction', 'lclData.dat', 'EvLcl.dat'),
   ('patch/events/ledgedash/', ['ledgedash.c'], 'evFunction', 'ldshData.dat', 'EvLdsh.dat'),
   ('patch/events/wavedash/', ['wavedash.c'], 'evFunction', 'wdshData.dat', 'EvWdsh.dat'),
+  ('patch/events/combo/', ['combo.c'], 'evFunction', None, 'EvCmbo.dat'),
   ('patch/events/drills/', ['techchase.c'], 'evFunction', None, 'EvTchs.dat'),
   ('patch/events/drills/', ['edgeguard.c'], 'evFunction', None, 'EvEdge.dat'),
   ('patch/events/drills/', ['laserlanding.c'], 'evFunction', None, 'EvLasr.dat'),

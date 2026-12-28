@@ -29,3 +29,17 @@ The first value is the one it opens with. Numbers are as shown.
 ## Adding one
 
 A file that includes `drill.c`, with `Start` (a round begins) and `Play` (a frame of it), handed to `Drill_Init`; `Drill_Judge` once a try is over; a line in `build.py`, an `EventDesc` in `events.c`, and the number of the page's events in `ASM/training-mode/Globals.s`.
+
+# Combo Training's new options
+
+The event is the original's; `patch/events/combo/source` is what its assembly did, in C, with these added. All start out off, and then it plays as it always did. The first value is the one it opens with.
+
+| Page | Options |
+|---|---|
+| (first) | `CPU Percent` 0 to 999 (0). `DI Behavior` the original's and Center DI. `Post Hitstun Action` the original's and Jump, Shield, Random, None. `After a Combo` Start Over, Repeat Until Right, Keep Going |
+| `By Percent` | `Ranges` Off, Two Ranges, Three Ranges. `Range 2 From`, `Range 3 From` 0 to 300 (40, 80); the lower one always comes first, and a percent counts as on screen after the hit. `Range 1`, `Range 2`, `Range 3`, each with `DI Behavior`, `Post Hitstun Action`, `Tech Option`; Range 1 is the same as the options outside. `Knockdown Percent`: `Move` (no throws: they always do), `Stale Level` 0 to 9, the percent it starts to knock down at (by the hitbox that hit them last; A: Range 2 begins there), `Show Moves`, `Show Their DI` On, Off |
+| `Goal` | `Goal` None, KO, 2 Hits to 10 Hits: with one the box counts, and a KO is always right. `In a Row` 1 to 10. `Combo Ends` After Their Action (30 frames), 45 Frames in Control (Slippi's punish rule), Once They Can Act. `Start Over After` 0 to 180 frames (0) |
+| `Start` | `Place` Saved Positions, On Stage, Platforms, Anywhere. `CPU Side` Saved, Random. `Random Percent` Off, Up to 10, 20, 40, 80 More. `Giant Punch` Saved, None, Full, Random |
+| `Defense` | `Tech Option`, `SDI Behavior`, `Grab Mash-Out` the original's. `SDI Direction` With DI, To the Ground, Away. `SDI Inputs` 1 to 7 (2). `If No Ground` With DI, Away, No SDI. `Slide-Off DI` Off, On. `Survival DI Moves`: a list, Off, On. `Action Delay` 0 to 60 frames (0) |
+
+`combo_rules.h` has the rules and calls nothing of the game: `python zekku/tests/combo.py` compiles it for the PC and plays 100,000 made-up combos against a second version of them.

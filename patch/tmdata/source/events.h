@@ -736,6 +736,7 @@ typedef struct EventVars
     Routine routine; // after the original's, so events built before it still read the fields above
     void (*Drill_Count)(int is_good); // a drill's try is over: right or not (zekku/FORMAT.md)
     void (*Drill_Try)(int is_good, int v0, int v1, int v2); // and with numbers of its own
+    int is_plain_save; // a save state is the fighters only: loading one leaves the clock alone, and neither makes a sound
 } EventVars;
 
 // Function prototypes
