@@ -40,6 +40,7 @@ typedef struct ExtraMove
 
 #define EXTRA_RANDALL 1 // ExtraTrack.parts
 #define EXTRA_FOUNTAIN 2
+#define EXTRA_OFFSCREEN 8   // the game was played with Slippi's rule for damage off the screen: past the stage's camera bounds
 #define EXTRA_NOCARDINALS 4 // the game was played without the fix that makes a stick at an axis' end 1.0
 typedef struct ExtraItem
 {
@@ -953,9 +954,26 @@ void Extra_SetPorts()
 }
 
 // The first proc of a frame, right after the timer's
+// The fighters of a recording with Slippi's rule for damage off the screen (Offscreen Damage.asm reads it)
+void Extra_Mark()
+{
+    int is_on = (extra != 0) && (rec_state->is_exist != 0) && (Extra_GetTrack()->parts & EXTRA_OFFSCREEN);
+    for (int i = 0; i < 2; i++)
+    {
+        for (int j = 0; j < 2; j++)
+        {
+            GOBJ *fighter = Fighter_GetSubcharGObj(i, j);
+            if (fighter != 0)
+                *(u8 *)((int)fighter->userdata + 0x23F3) = is_on ? 0x5B : 0; // MEX_align (Header.s)
+        }
+    }
+    return;
+}
+
 void Extra_Think(GOBJ *gobj)
 {
     Extra_SetPorts();
+    Extra_Mark();
     if ((extra == 0) || (rec_state->is_exist == 0))
         return;
 

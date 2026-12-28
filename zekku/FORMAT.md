@@ -124,7 +124,7 @@ Tracks, 28 bytes each, right after the head. Frame 1 is the first after the save
 | 0x0C | u32 | step: if not 0, there is one seed only and each frame's is this much more than the one before |
 | 0x10 | float[2] | heights of Fountain of Dreams' side platforms before frame 0, left and right |
 | 0x18 | u8[2] | 1: that platform is under the floor |
-| 0x1A | u8 | 1 put Randall back, 2 put Fountain of Dreams' platforms back, 4 the game was played without the controller fix that makes a stick at an axis' end 1.0 |
+| 0x1A | u8 | 1 put Randall back, 2 put Fountain of Dreams' platforms back, 4 the game was played without the controller fix that makes a stick at an axis' end 1.0, 8 it was played with Slippi's rule for damage off the screen (past the stage's camera bounds, whatever the camera shows) |
 | 0x1B | u8 | 0 |
 
 Randall's place follows from the replay's frame alone.
