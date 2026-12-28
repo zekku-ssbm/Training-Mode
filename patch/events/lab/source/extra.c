@@ -58,7 +58,34 @@ typedef struct ExtraItem
     u8 x23;
 } ExtraItem;
 
+// Behind that part, the moment's own save state: the one the recording would start from with no lead. The lead plays up to
+// the frame it is on and goes on from it, so the player gets the game as it was, whatever the lead's own state had not
+// carried. Offsets count from this part's first byte
+#define OWN_MAGIC 0x5A4B5332 // ZKS2
+typedef struct ExtraOwn
+{
+    u32 magic;
+    u16 length;
+    u16 at;    // the frame it is on, from the first save state's, 0
+    u16 flags; // EXTRA_TURNED, as in the head
+    u8 item_num;
+    u8 xb;
+    u16 items;
+    u16 recording; // compressed as the file's own; its save state alone is read. 0: none, the lead starts on the moment's own
+    u16 places;    // ExtraPlace[2] a frame up to the hand-over, from frame 1: the player's, the opponent's
+    u16 place_num; // frames of them
+} ExtraOwn;
+typedef struct ExtraPlace
+{
+    float x, y;
+    u16 state;
+    u16 xa;
+} ExtraPlace;
+
 static u8 *extra;         // the file's data, 0 for none
+static ExtraOwn *extra_own; // its second part, 0 for none
+static Savestate *extra_state; // the save state in that
+static u8 extra_is_over;  // it was loaded, or what played was it already, in this play
 static int extra_frame;   // the frame last played
 static u16 extra_move;    // the next move
 static float extra_height[2];
@@ -566,6 +593,14 @@ void Extra_Load(u8 *data, int size)
         extra = 0;
     }
     Extra_LoadFields(data, size);
+    if (extra_own != 0)
+    {
+        HSD_Free(extra_own);
+        if (extra_state != 0)
+            HSD_Free(extra_state);
+        extra_own = 0;
+        extra_state = 0;
+    }
     ExtraHead head;
     if (size < sizeof(ExtraHead))
         return;
@@ -576,6 +611,23 @@ void Extra_Load(u8 *data, int size)
     extra = calloc(head.length);
     memcpy(extra, data, head.length);
     extra_frame = -1;
+
+    int own_at = (head.length + 3) & ~3;
+    ExtraOwn own;
+    if (size < (own_at + sizeof(ExtraOwn)))
+        return;
+    memcpy(&own, data + own_at, sizeof(ExtraOwn));
+    if ((own.magic != OWN_MAGIC) || (own.length > (size - own_at)))
+        return;
+    extra_own = calloc(own.length);
+    memcpy(extra_own, data + own_at, own.length);
+    if (own.recording == 0)
+        return;
+    RecordingSave *save = calloc(sizeof(RecordingSave) * 1.06);
+    lz77_decompress((u8 *)extra_own + own.recording, save);
+    extra_state = calloc(sizeof(Savestate));
+    memcpy(extra_state, &save->savestate, sizeof(Savestate));
+    HSD_Free(save);
     return;
 }
 
@@ -727,11 +779,9 @@ void Extra_FlyItem(GOBJ *fighter, ExtraItem *saved)
     return;
 }
 
-void Extra_MakeItems()
+void Extra_MakeItems(ExtraItem *items, int num)
 {
-    ExtraHead *head = extra;
-    ExtraItem *items = extra + head->items;
-    for (int i = 0; i < head->item_num; i++)
+    for (int i = 0; i < num; i++)
     {
         GOBJ *fighter = Fighter_GetGObj(items[i].ply);
         if (fighter == 0)
@@ -779,24 +829,80 @@ void Extra_SetAttackCount()
     return;
 }
 
-// The save state was loaded: the stage as it was on its frame
-void Extra_Reset()
+// A fighter who turned around in the middle of his state (a roll forward) still moves by the way he began it
+void Extra_SetTurned(int flags)
 {
-    extra_frame = 0;
-    extra_taken = 0;
-    Extra_SetAttackCount();
-    if (extra == 0)
-        return;
-    // a fighter who turned around in the middle of his state (a roll forward) still moves by the way he began it
     for (int i = 0; i < 2; i++)
     {
         GOBJ *fighter = Fighter_GetGObj(i);
-        if ((((ExtraHead *)extra)->flags & (EXTRA_TURNED << i)) && (fighter != 0))
+        if ((flags & (EXTRA_TURNED << i)) && (fighter != 0))
         {
             FighterData *fighter_data = fighter->userdata;
             fighter_data->facing_direction_repeated = -fighter_data->facing_direction;
         }
     }
+    return;
+}
+
+// Did the lead play up to its save state's frame as the game did? Then what plays has everything a save state leaves out (a
+// special move's own numbers), and goes on
+int Extra_IsExact()
+{
+    for (int i = 0; i < 2; i++)
+    {
+        for (int j = 0; j < 2; j++)
+        {
+            FtStateData *saved = &extra_state->ft_state[i].data[j];
+            GOBJ *fighter = Fighter_GetSubcharGObj(i, j);
+            if ((saved->is_exist == 0) || (fighter == 0))
+                continue;
+            FighterData *data = fighter->userdata;
+            // (a file has the percent in two halves)
+            float percent = (data->dmg.percent + data->dmg.percent_temp) - (saved->dmg.percent + saved->dmg.percent_temp);
+            // (a state with no animation counts none: -1 or -2)
+            int is_animated = (data->stateFrame >= 0) || (saved->stateFrame >= 0);
+            if ((data->state != saved->state) || (data->facing_direction != saved->facing_direction) ||
+                (data->phys.air_state != saved->phys.air_state) ||
+                (is_animated && (fabs(data->stateFrame - saved->stateFrame) > 0.01)) ||
+                (fabs(data->phys.pos.X - saved->phys.pos.X) > 0.0001) || (fabs(data->phys.pos.Y - saved->phys.pos.Y) > 0.0001) ||
+                (fabs(data->phys.self_vel.X - saved->phys.self_vel.X) > 0.0001) ||
+                (fabs(data->phys.self_vel.Y - saved->phys.self_vel.Y) > 0.0001) ||
+                (fabs(data->phys.kb_vel.X - saved->phys.kb_vel.X) > 0.0001) ||
+                (fabs(data->phys.kb_vel.Y - saved->phys.kb_vel.Y) > 0.0001) || (fabs(percent) > 0.001) ||
+                (fabs(data->shield.health - saved->shield.health) > 0.01))
+                return 0;
+        }
+    }
+    return 1;
+}
+
+// The moment's own save state, over the lead that plays: the fighters are put as it has them, the rest of the game goes on
+void Extra_LoadOver()
+{
+    extra_is_over = 1;
+    for (int i = 0; i < 2; i++)
+        extra_state->ft_state[i].player_block.controller = Fighter_GetPlayerblock(i)->controller;
+    event_vars->is_load_over = 1;
+    event_vars->Savestate_Load(extra_state);
+    event_vars->is_load_over = 0;
+    Extra_SetAttackCount();
+    Extra_SetTurned(extra_own->flags);
+    Extra_SetFields(1);
+    if (Extra_HasItems(1) == 0)
+        Extra_MakeItems((u8 *)extra_own + extra_own->items, extra_own->item_num);
+    return;
+}
+
+// The save state was loaded: the stage as it was on its frame
+void Extra_Reset()
+{
+    extra_frame = 0;
+    extra_taken = 0;
+    extra_is_over = 0;
+    Extra_SetAttackCount();
+    if (extra == 0)
+        return;
+    Extra_SetTurned(((ExtraHead *)extra)->flags);
     Extra_SetFields(0);
     ExtraTrack *track = Extra_GetTrack();
     if (track->parts & EXTRA_RANDALL)
@@ -816,7 +922,7 @@ void Extra_Reset()
         Extra_SetPlatforms(1);
     }
     if (Extra_HasItems(0) == 0)
-        Extra_MakeItems();
+        Extra_MakeItems(extra + ((ExtraHead *)extra)->items, ((ExtraHead *)extra)->item_num);
     return;
 }
 
@@ -907,13 +1013,62 @@ void Extra_Inputs()
     return;
 }
 
+// The lead's fighters stand where the game had them, frame by frame: what its save state had not carried (a push, the
+// wind) moves them by little, and the moment's own would put them back in one jump
+void Extra_SetPlaces()
+{
+    ExtraPlace *places = (u8 *)extra_own + extra_own->places;
+    for (int i = 0; i < 2; i++)
+    {
+        ExtraPlace *place = &places[((extra_frame - 1) * 2) + i];
+        GOBJ *fighter = Fighter_GetGObj(i);
+        if (fighter == 0)
+            continue;
+        FighterData *fighter_data = fighter->userdata;
+        if ((fighter_data->state != place->state) || fighter_data->flags.is_thrown)
+            continue;
+        if ((fabs(fighter_data->phys.pos.X - place->x) < 0.001) && (fabs(fighter_data->phys.pos.Y - place->y) < 0.001))
+            continue;
+        fighter_data->phys.pos.X = place->x;
+        fighter_data->phys.pos.Y = place->y;
+        JOBJ *jobj = fighter->hsd_object;
+        jobj->trans = fighter_data->phys.pos;
+        JOBJ_SetMtxDirtySub(jobj);
+    }
+    return;
+}
+
+// The last proc of a frame, so the frame is drawn as the state has it
+void Extra_End(GOBJ *gobj)
+{
+    if ((extra_own == 0) || (extra_frame < 1) || (rec_state->is_exist == 0) ||
+        (extra_frame != (event_vars->game_timer - rec_state->frame)))
+        return;
+    // (not once the controller is the player's: his game goes on from where he took it)
+    if ((LabOptions_Record[OPTREC_HMNMODE].option_val != 2) && extra_taken)
+        return;
+    if ((extra_frame == extra_own->at) && (extra_state != 0) && (extra_is_over == 0))
+    {
+        if (Extra_IsExact())
+            extra_is_over = 1;
+        else
+            Extra_LoadOver();
+    }
+    else if (extra_frame <= extra_own->place_num)
+        Extra_SetPlaces();
+    return;
+}
+
 void Extra_Init()
 {
     extra = 0;
     extra_fields[0] = 0;
     extra_fields[1] = 0;
     fields_is_live = 0;
+    extra_own = 0;
+    extra_state = 0;
     extra_frame = -1;
     GObj_AddProc(GObj_Create(0, 7, 0), Extra_Think, 0);
+    GObj_AddProc(GObj_Create(0, 7, 0), Extra_End, 23);
     return;
 }
