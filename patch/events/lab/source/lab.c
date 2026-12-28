@@ -3462,7 +3462,7 @@ int Update_CheckAdvance()
             pad->held &= ~advance_btn;
 
             // if using L, remove analog press too
-            if (LabOptions_CPU[OPTGEN_FRAMEBTN].option_val == 0)
+            if (LabOptions_General[OPTGEN_FRAMEBTN].option_val == 0)
             {
                 pad->triggerLeft = 0;
                 pad->ftriggerLeft = 0;
