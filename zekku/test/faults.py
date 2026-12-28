@@ -765,3 +765,18 @@ for _n, _m in (('lab', (LAB, FOX, FALCO, BATTLEFIELD)), ('wavedash', (WAVE, FOX,
     return tag_shown(g)
   _fn.__name__ = 'the_name_tag_in_' + _n
   case(*_m)(_fn)
+
+
+@case(SDI_EVENT, MARTH, None, FD)
+def the_event_can_be_left_between_a_reset_and_the_throw(g):
+  """The reset takes Fox's attacks off the count and leaves his hits: what a match's end sums up then must not stop the game."""
+  g.play([pad(t, X if t % 4 == 0 else 0) for t in range(0, 700, 2)], 700)
+  g.play([pad(0), call(1, 0x80036324, 1)], 4)                      # Melee's Player_GetStaleMoveTableIndexPtr2: the counts
+  counts = g.u32(PROBE + AT['x'])
+  for _ in range(80):
+    attacks, hits, often = (g.u32(counts + at) for at in (0x2C, 0x1D8, 0xDC8))
+    if attacks == 0 and hits > 0 and often:
+      g.play([pad(0), call(1, 0x80039450, 1)], 30)                 # pl_80039450, as the match's end calls it for each player
+      return True, '%d hits, no attack' % hits
+    g.play([pad(0)], 5)
+  return False, 'never seen with hits and no attack'
