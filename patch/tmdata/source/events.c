@@ -2983,6 +2983,7 @@ void Message_Destroy(GOBJ **msg_queue, int msg_num)
             this_msg_data->prev_index = i + 1; // prev position
         }
     }
+    msg_queue[MSGQUEUE_SIZE - 1] = 0; // (moved down with a full queue: left here it was destroyed a second time)
 
     return;
 }
