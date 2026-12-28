@@ -759,18 +759,9 @@ void Menu_SelFile_Think(GOBJ *menu_gobj)
 EXIT_FUNC:
     return;
 }
-void Menu_SelFile_Exit(GOBJ *menu_gobj)
+// cancel card read if in progress
+void Memcard_CancelRead()
 {
-    JOBJ_SetFlagsAll(import_data.scroll_jobj, JOBJ_HIDDEN);
-    JOBJ_SetFlagsAll(import_data.screenshot_jobj, JOBJ_HIDDEN);
-
-    // destroy option text
-    Text_Destroy(import_data.filename_text);
-    import_data.filename_text = 0;
-    Text_Destroy(import_data.fileinfo_text);
-    import_data.fileinfo_text = 0;
-
-    // cancel card read if in progress
     int memcard_status = Memcard_CheckStatus();
     if (memcard_status == 11)
     {
@@ -785,6 +776,20 @@ void Menu_SelFile_Exit(GOBJ *menu_gobj)
             memcard_status = Memcard_CheckStatus();
         }
     }
+    return;
+}
+void Menu_SelFile_Exit(GOBJ *menu_gobj)
+{
+    JOBJ_SetFlagsAll(import_data.scroll_jobj, JOBJ_HIDDEN);
+    JOBJ_SetFlagsAll(import_data.screenshot_jobj, JOBJ_HIDDEN);
+
+    // destroy option text
+    Text_Destroy(import_data.filename_text);
+    import_data.filename_text = 0;
+    Text_Destroy(import_data.fileinfo_text);
+    import_data.fileinfo_text = 0;
+
+    Memcard_CancelRead();
 
     // free prev buffers
     for (int i = 0; i < IMPORT_FILESPERPAGE; i++)
@@ -820,19 +825,7 @@ int Menu_SelFile_LoadPage(GOBJ *menu_gobj, int page)
         if (files_on_page > 0)
         {
 
-            // cancel card read if in progress
-            int memcard_status = Memcard_CheckStatus();
-            if (memcard_status == 11)
-            {
-                // cancel read
-                stc_memcard_work->card_file_info.length = -1;
-
-                // wait for callback to fire
-                while (memcard_status == 11)
-                {
-                    memcard_status = Memcard_CheckStatus();
-                }
-            }
+            Memcard_CancelRead();
 
             void *buffer = calloc(CARD_READ_SIZE);
             import_data.files_on_page = files_on_page; // update amount of files on page
@@ -974,6 +967,9 @@ void Menu_SelFile_DeleteUnsupported(GOBJ *menu_gobj)
     void *buffer = calloc(CARD_READ_SIZE);
     int slot = import_data.memcard_slot;
 
+    Memcard_CancelRead();
+    import_data.snap.load_inprogress = 0;
+
     // mount card
     s32 memSize, sectorSize;
     if (CARDProbeEx(slot, &memSize, &sectorSize) == CARD_RESULT_READY)
@@ -1051,6 +1047,10 @@ int Menu_SelFile_DeleteFile(GOBJ *menu_gobj, int file_index)
 
     int result = 0;
     int slot = import_data.memcard_slot;
+
+    // a screenshot may still be on its way: two at a time on one card wait for each other forever
+    Memcard_CancelRead();
+    import_data.snap.load_inprogress = 0;
 
     // mount card
     s32 memSize, sectorSize;
