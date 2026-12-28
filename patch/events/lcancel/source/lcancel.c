@@ -435,7 +435,7 @@ void LCancel_Think(LCancelData *event_data, FighterData *hmn_data)
 
     // if autocancel landing
     if (((hmn_data->state == ASID_LANDING) && (hmn_data->TM.state_frame == 0)) &&                   // if first frame of landing
-        ((hmn_data->TM.state_prev[0] >= ASID_ATTACKAIRN) && (hmn_data->state <= ASID_ATTACKAIRLW))) // came from aerial attack
+        ((hmn_data->TM.state_prev[0] >= ASID_ATTACKAIRN) && (hmn_data->TM.state_prev[0] <= ASID_ATTACKAIRLW))) // came from aerial attack
     {
         // state as autocancelled
         Text_SetText(event_data->hud.text_time, 0, "Auto-canceled");
