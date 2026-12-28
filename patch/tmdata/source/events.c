@@ -1353,6 +1353,7 @@ void EventInit(int page, int eventID, MatchInit *matchData)
     matchData->unk10 = 3;
     matchData->isSkipEndCheck = 1;
     matchData->itemFreq = MATCH_ITEMFREQ_OFF;
+    matchData->isTeams = false; // (an event is a team match with everybody on one team: a homing missile finds no opponent)
     matchData->onStartMelee = EventLoad;
 
     //Copy event's match info struct
