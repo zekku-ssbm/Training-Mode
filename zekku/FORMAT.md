@@ -157,6 +157,26 @@ An item, 36 bytes, in a fighter's hand or in the air on the save state's frame:
 | 0x22 | u8 | the attack |
 | 0x23 | u8 | 0 |
 
+### The moment's own save state: ZKS2
+
+A recording with a lead starts from a save state some time before the moment. This part, from the next multiple of 4 behind `ZKX1`, carries the save state of the moment itself. When the lead gets to its frame, the game compares: if the fighters are that state already, it goes on; if not, it loads the state over the game that plays, with the clock, the camera and the sound left alone. A press before then takes over and nothing is loaded. Until the hand-over both fighters are also put where the replay has them, each while he is in the replay's action.
+
+Offsets count from this part's first byte.
+
+| At | Type | |
+|---|---|---|
+| 0x00 | char[4] | `ZKS2` |
+| 0x04 | u16 | length of this part |
+| 0x06 | u16 | the frame the state is on, from the first save state's |
+| 0x08 | u16 | 2: the player turned around since the state he is in began; 4: the opponent did |
+| 0x0A | u8 | items |
+| 0x0C | u16 | where the items are, as `ZKX1`'s |
+| 0x0E | u16 | where the recording with the state is, compressed as the file's own; only its save state is read. 0: none, the lead starts on the moment's own state |
+| 0x10 | u16 | where the places are |
+| 0x12 | u16 | frames of places, up to the hand-over |
+
+A place, 12 bytes, two a frame from frame 1 on, the player's and the opponent's: float[2] X and Y, u16 action, u16 0.
+
 `patch/events/lab/source/extra.c` reads it.
 
 ## 4. The box in RAM
