@@ -485,8 +485,9 @@ def nanas_shield_is_endless_too(g):
 @case(LAB, ICS, FOX, FD)
 def nana_forgets_what_was_before_the_load(g):
   """Popo runs, the state is loaded in the middle of it and nobody touches the controller: she stands."""
-  r = g.play(lab(40) + [save(40), pad(60, x=80), pad(84, x=-80), pad(100), load(100)], 200)
-  after = [x.me2 for x in r if x.t > 101]
+  # (she has walked up to where he was put before the save)
+  r = g.play(lab(40) + [save(160), pad(180, x=80), pad(204, x=-80), pad(220), load(220)], 320)
+  after = [x.me2 for x in r if x.t > 221]
   return max(abs(a.x - after[0].x) for a in after) < 2, (r.runs('me2')[-6:], [round(a.x, 1) for a in after][::12])
 
 
