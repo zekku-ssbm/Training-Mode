@@ -225,8 +225,15 @@ void Routine_Think()
 {
     Routine *routine = &event_vars->routine;
 
-    if ((routine->is_on == 0) || (routine->steps[routine->step].file == -1))
+    if (routine->is_on == 0)
         return;
+    if (routine->steps[routine->step].file == -1)
+    {
+        // the Lab as a drill: whoever pressed first plays it (tmdata/source/routine.c), and the Lab has to know
+        if ((routine->port != 0) && (routine->port - 1 != stc_hmn_controller))
+            Routine_SetPort(routine->port - 1);
+        return;
+    }
 
     if ((routine->state == ROUTINEBOX_LOADING) && (--routine_settle == 0))
     {
