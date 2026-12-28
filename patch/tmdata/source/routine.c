@@ -18,6 +18,7 @@ static void (*stc_match_decide)(MinorScene *minor);
 
 static int routine_held; // the D-Pad button held
 static u8 routine_hold;  // for how many frames
+static u8 routine_next;  // the step to go to (+ 1) once the card is through with the tries it is writing
 static u8 routine_latch; // held since the step before: nothing until it is let go
 static u8 routine_said;  // the step's name was up
 static u8 routine_over;  // its time is up: 1 to say, 2 said
@@ -274,6 +275,7 @@ void Routine_StepStart(Routine *routine)
 {
     routine_held = 0;
     routine_hold = 0;
+    routine_next = 0;
     routine_latch = 1;
     routine_said = 0;
     routine_over = 0;
@@ -692,9 +694,9 @@ void Routine_BarGX(GOBJ *gobj, int pass)
     int color;
     if ((pass != 2) || (routine->is_on == 0))
         return;
-    if ((routine_held != 0) && (routine_hold >= ROUTINE_BAR_FROM))
+    if ((routine_next != 0) || ((routine_held != 0) && (routine_hold >= ROUTINE_BAR_FROM)))
     {
-        part = (float)routine_hold / ROUTINE_HOLD;
+        part = (routine_next != 0) ? 1 : ((float)routine_hold / ROUTINE_HOLD);
         color = 0xffd020ff;
     }
     else if ((routine->lead > 0) && (routine->lead_all > 0))
@@ -751,7 +753,7 @@ void Routine_Update()
     routine_left = is_menu && (routine_gone == 0);
     Routine_FindPlayer(routine);
     box->beat++;
-    if (box->taken != box->answer)
+    if ((box->taken != box->answer) && (routine_next == 0))
         box->answer = box->taken; // (the step asked for plays its first frame)
     box->state = is_menu ? ROUTINEBOX_MENU : routine->state;
     if ((is_menu == 0) && ((routine->state == ROUTINEBOX_PLAYING) || (routine->state == ROUTINEBOX_WATCHING)))
@@ -762,16 +764,24 @@ void Routine_Update()
         box->tries[routine->step]++; // (taken over)
     routine_was = routine->state;
 
-    // (another step reads the card)
-    if ((box->ask != box->taken) && (Runs_IsBusy() == 0))
+    // another step, asked for from outside or by the D-Pad, below. It reads the card, so a write under way ends first
+    // (where tries come one after another, as under fire, that was most of the time)
+    if (box->ask != box->taken)
     {
         int to = box->ask_step;
         box->taken = box->ask;
         if ((to != routine->step) && (to < routine->num))
+            routine_next = to + 1;
+    }
+    if (routine_next != 0)
+    {
+        if (Runs_IsBusy() == 0)
         {
+            int to = routine_next - 1;
+            routine_next = 0;
             Routine_Go(routine, to);
-            return;
         }
+        return;
     }
 
     // the tip box moves on while the step waits frozen for its player
@@ -818,15 +828,13 @@ void Routine_Update()
     routine_held = held;
     if (held == 0)
         return;
-    if ((routine_hold + 1 == ROUTINE_HOLD) && Runs_IsBusy())
-        return;
     if (++routine_hold == ROUTINE_HOLD)
     {
         int to = routine->step + ((held == HSD_BUTTON_DPAD_UP) ? 1 : -1);
         routine_latch = 1;
         routine_held = 0;
         if ((to >= 0) && (to < routine->num))
-            Routine_Go(routine, to);
+            routine_next = to + 1;
         else
             SFX_PlayCommon(3);
     }
