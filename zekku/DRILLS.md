@@ -28,6 +28,19 @@ The first value is the one it opens with. Numbers are as shown.
 | Float Cancel | `Height` 0 to 40 (8). `Opponent` Shield, Stand |
 | Dash Dance | `Attack` Forward Smash, Down Smash, Forward Tilt, Up Tilt, Down Tilt, Jab, Grab, Random. `Random Attacks > ` and an attack's name: 0 to 100 (25 each), chances next to each other for when Attack is Random. `Back Within` 0 to 40 (20) |
 
+## The original's events: options of ours
+
+| Event | Option |
+|---|---|
+| Training Lab | `General > Fastfall Sound`, `General > Act Sound`, `General > Color Overlays`, `General > Short Hop Indicator` Off, On |
+| Wavedash Training | `Short Hop Indicator` Off, On (On) |
+| Ledgedash Training | `Auto-Reset` On, Off, Swap on Success. `Keep Ledge Invincibility`, `Color Overlays` Off, On |
+| L-Cancel Training | `Target Intangibility` Off, Short, Medium, Long, Always: 15, 30, 60 frames from a hit on |
+
+The first value is the one it opens with. The first frame to act on is the one after landing lag, hitstun, shieldstun, a throw, a tech or an attack; a move of one fighter alone (a special) is not followed. In the Lab a color is green for as many frames as a drill counts as right, three in free practice; in Ledgedash Training for as long as the ledge's time lasts.
+
+`patch/tmdata/source/cues.c` does the sounds, the colors and the hops, for any event with functions of its own: include `cues_menu.h`, put its rows in the menu. Their rules are in `cues_logic.h`, without a call into the game; `zekku/test` tries them on a PC.
+
 ## Adding one
 
 A file that includes `drill.c`, with `Start` (a round begins) and `Play` (a frame of it), handed to `Drill_Init`; `Drill_Judge` once a try is over; a line in `build.py`, an `EventDesc` in `events.c`, and the number of the page's events in `ASM/training-mode/Globals.s`.

@@ -20,6 +20,14 @@
 #define TRGTSCL_SCALEMIN 1.0
 #define TRGTSCL_SCALEMAX 1.7
 
+enum WdOption
+{
+    WDOPT_TARGET,
+    WDOPT_HOP,
+    WDOPT_HUD,
+    WDOPT_TIPS,
+};
+
 typedef struct WavedashData WavedashData;
 typedef struct WavedashAssets WavedashAssets;
 typedef struct TargetData TargetData;

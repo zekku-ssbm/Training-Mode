@@ -924,6 +924,7 @@ static u8 AirAcLookup[] = {CPUACT_NONE, CPUACT_AIRDODGE, CPUACT_JUMPAWAY, CPUACT
 static u8 ShieldAcLookup[] = {CPUACT_NONE, CPUACT_GRAB, CPUACT_SHORTHOP, CPUACT_FULLHOP, CPUACT_SPOTDODGE, CPUACT_ROLLAWAY, CPUACT_ROLLTOWARDS, CPUACT_ROLLRDM, CPUACT_UPB, CPUACT_DOWNB, CPUACT_NAIR, CPUACT_FAIR, CPUACT_DAIR, CPUACT_BAIR, CPUACT_UAIR};
 
 // Main Menu
+#include "../../../tmdata/source/cues_menu.h"
 static char **LabOptions_OffOn[] = {"Off", "On"};
 static EventOption LabOptions_Main[] = {
     {
@@ -1124,6 +1125,10 @@ static EventOption LabOptions_General[] = {
         .option_values = LabOptions_OffOn,                                                      // pointer to an array of strings
         .onOptionChange = 0,
     },
+    CUE_ROW_FASTFALL,
+    CUE_ROW_ACT,
+    CUE_ROW_TINT,
+    CUE_ROW_HOP(0),
 };
 static EventMenu LabMenu_General = {
     .name = "General",                                              // the name of this menu
