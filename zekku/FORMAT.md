@@ -267,6 +267,6 @@ A try, 32 bytes, from 0x2000 on, round and round:
 | 12, 13, 14 | Act OoLag, Fastfall Timing, Act OoHitstun displays | frame | frames late | 0 |
 | 16, 17 | SDI, Powershield Training | right in a row | 0 | 0 |
 | 23 | Attack on Shield | how it ended: 1 grabbed, 2 hit, 3 you hit or grabbed them, 4 their attack met nobody | the state they answered with | 0 |
-| 4, 18 to 22 | Edgeguard, Tech Chase, Laser Landing, Escape a Throw, Float Cancel, Dash Dance | the number in what the drill says of the try, or 0 | right in a row | 0 |
+| 18 to 22 | Tech Chase, Laser Landing, Escape a Throw, Float Cancel, Dash Dance | the number in what the drill says of the try, or 0 | right in a row | 0 |
 
-An event of your own: a kind number in `Runs_Kind` (`patch/tmdata/source/routine_runs.c`) and `event_vars->Drill_Try(is_good, A, B, C)` in place of `Drill_Count`.
+4 is kept for a drill that is not in this build. An event of your own: a kind number in `Runs_Kind` (`patch/tmdata/source/routine_runs.c`) and `event_vars->Drill_Try(is_good, A, B, C)` in place of `Drill_Count`.

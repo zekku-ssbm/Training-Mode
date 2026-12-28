@@ -20,7 +20,7 @@ enum RUNS_KIND
     RUNS_LCANCEL,
     RUNS_LEDGEDASH,
     RUNS_WAVEDASH,
-    RUNS_EDGEGUARD,
+    RUNS_EDGEGUARD, // no event has it now: tries in a file from before still do
     RUNS_EGGS,
     RUNS_SHINE = 7,
     RUNS_AMSAH,
@@ -167,7 +167,6 @@ int Runs_Kind(EventDesc *event)
         {&Combo, RUNS_COMBO},
         {&SDI, RUNS_SDI},
         {&Powershield, RUNS_POWERSHIELD},
-        {&Edgeguard, RUNS_EDGEGUARD},
         {&TechChase, RUNS_TECHCHASE},
         {&LaserLanding, RUNS_LASER},
         {&EscapeThrow, RUNS_THROW},

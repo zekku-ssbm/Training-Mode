@@ -9,7 +9,7 @@ It starts from the original's commit `fa0b9ef` (v3.0-alpha.7.2). The original's 
 - **Routines.** Recordings on memory card A named `ML !01 Name`, `ML !02 Name` and so on open one after another, straight from the start of the game. Hold D-Pad Up for the next, D-Pad Down for the one before. A step waits until you move, on any controller port. Any event can be a step too, with its fighter, stage, CPU and options.
 - **Watch first.** Before you move, tap D-Pad Down to see the recorded player's inputs played back, or D-Pad Up to see a second line if the recording has one. zekku stores a run by Phillip, the Melee AI by vladfi1, as that line, so the game calls it "Watch Phillip".
 - **Take over.** Move while your own game plays back and it is yours from there. A recording can also play a few frames of your game before it hands you the controller, and play the CPU's slots as often as it says.
-- **Six drills** on a page of their own: Tech Chase, Edgeguard, Laser Landing, Escape a Throw, Float Cancel, Dash Dance ([zekku/DRILLS.md](zekku/DRILLS.md)).
+- **Five drills** on a page of their own: Tech Chase, Laser Landing, Escape a Throw, Float Cancel, Dash Dance ([zekku/DRILLS.md](zekku/DRILLS.md)).
 - **Every try is kept** in a file on the memory card, if a program put one there.
 - **Attack on Shield counts.** A try is a hit on their shield, right when their answer does not hit or grab you. A Routine can set the answer.
 - **Powershield Training scores.** Its counter waited for a flag that nothing set.

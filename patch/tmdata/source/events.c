@@ -1165,7 +1165,7 @@ static EventPage Spacie_Page = {
 
 // Events that are not the original's (zekku/FORMAT.md, "Opening a drill"; zekku/DRILLS.md says what each teaches).
 // ASM/training-mode/Globals.s has their number and who may play the two that are one fighter's.
-#define DRILLS_NUM 6
+#define DRILLS_NUM 5
 #define DRILL_MATCHDATA                      \
     {                                        \
         .timer = MATCH_TIMER_HIDE,           \
@@ -1196,21 +1196,6 @@ static EventDesc TechChase = {
     .scoreType = 0,
     .callbackPriority = 3,
     .matchData = &TechChase_MatchData,
-    .defaultOSD = 0,
-};
-static EventMatchData Edgeguard_MatchData = DRILL_MATCHDATA;
-static EventDesc Edgeguard = {
-    .eventName = "Edgeguard\n",
-    .eventDescription = "Keep the opponent off\nthe stage and the ledge.\n",
-    .eventTutorial = "",
-    .eventFile = "EvEdge",
-    .isChooseCPU = true,
-    .isSelectStage = true,
-    .use_savestates = false,
-    .disable_hazards = true,
-    .scoreType = 0,
-    .callbackPriority = 3,
-    .matchData = &Edgeguard_MatchData,
     .defaultOSD = 0,
 };
 static EventMatchData LaserLanding_MatchData = DRILL_MATCHDATA;
@@ -1276,7 +1261,6 @@ static EventDesc DashDance = {
 #if DRILLS_NUM > 0
 static EventDesc *Drills_Events[] = {
     &TechChase,
-    &Edgeguard,
     &LaserLanding,
     &EscapeThrow,
     &FloatCancel,
