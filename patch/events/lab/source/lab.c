@@ -6736,8 +6736,10 @@ void Event_Think(GOBJ *event)
             Fighter_ApplyOverlay(cpu_data, INTANG_COLANIM, 0);
         }
     }
-    else
+    else if (cpu_data->flags.no_reaction_always == 1)
     {
+        // (set above and turned off since; at any other time they are the game's, whose rolls pass through a fighter
+        // without being pushed)
         cpu_data->flags.no_reaction_always = 0;
         cpu_data->flags.nudge_disable = 0;
     }
