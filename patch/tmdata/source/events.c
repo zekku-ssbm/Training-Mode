@@ -2192,6 +2192,12 @@ int Savestate_Load(Savestate *savestate)
                         GXColor *shieldColor = &shieldColors[color_index];
                         JOBJ *shieldBone = fighter_data->bones[fighter_data->ftData->modelLookup[0x11]].joint;
 
+                        // a file's shield is up in name only, with no size and no answer to a hit, and one held at its start let
+                        // the first hit through: raised again as Melee raises it
+                        static void (*Fighter_RaiseShield)(GOBJ *fighter) = 0x80092450;
+                        if ((fighter_data->shield_bubble.size_mult == 0) && (fighter_data->state != ASID_GUARDOFF))
+                            Fighter_RaiseShield(fighter);
+
                         // the saved bubble's bone is a place in memory, and a file's is none: this fighter's own
                         // (a hit on a shield held as a file opened stopped the game)
                         fighter_data->shield_bubble.bone = shieldBone;
