@@ -89,7 +89,7 @@ A record:
 | 0x30 | char[32] | the step's name on screen |
 | 0x50 | 8 x char[40], char[24] | options: where, and the value |
 
-An option is named as the event's own menu names it, folders joined by ` > `: `CPU Options > Shield` = `On`. A value is one of the option's words, or a number for one that counts. One that is not there is passed over. The on-screen displays are named `OSDs > ` and their name in the display menu: `OSDs > Act OoLag` = `On`.
+An option is named as the event's own menu names it, folders joined by ` > `: `CPU Options > Shield` = `On`. One on a page within the page named is found, too. A value is one of the option's words, or a number for one that counts. One that is not there is passed over. The on-screen displays are named `OSDs > ` and their name in the display menu: `OSDs > Act OoLag` = `On`.
 
 ## 3. More about the moment: ZKX1
 

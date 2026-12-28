@@ -1,4 +1,5 @@
 #include "lab.h"
+#include "../../techs/techs.c"
 static char nullString[] = " ";
 
 // CPU Action Definitions
@@ -1267,8 +1268,6 @@ static char **LabValues_CPUBehave[] = {"Stand", "Shield", "Crouch", "Jump"};
 static char **LabValues_TDI[] = {"Random", "Inwards", "Outwards", "Floorhug", "Custom", "None"};
 static char **LabValues_SDIFreq[] = {"None", "Low", "Medium", "High"};
 static char **LabValues_SDIDir[] = {"Random", "Away", "Towards"};
-static char **LabValues_Tech[] = {"Random", "Neutral", "Away", "Towards", "None"};
-static char **LabValues_Getup[] = {"Random", "Stand", "Away", "Towards", "Attack"};
 static char **LabValues_CounterGround[] = {"None", "Spotdodge", "Shield", "Grab", "Up B", "Down B", "Up Smash", "Down Smash", "Forward Smash", "Roll Away", "Roll Towards", "Roll Random", "Neutral Air", "Forward Air", "Down Air", "Back Air", "Up Air", "Jab", "Forward Tilt", "Up Tilt", "Down Tilt", "Short Hop", "Full Hop"};
 static char **LabValues_CounterAir[] = {"None", "Airdodge", "Jump Away", "Jump Towards", "Up B", "Down B", "Neutral Air", "Forward Air", "Down Air", "Back Air", "Up Air", "Tumble Fastfall", "Wiggle Fastfall"};
 static char **LabValues_CounterShield[] = {"None", "Grab", "Short Hop", "Full Hop", "Spotdodge", "Roll Away", "Roll Towards", "Roll Random", "Up B", "Down B", "Neutral Air", "Forward Air", "Down Air", "Back Air", "Up Air"};
@@ -1358,25 +1357,12 @@ static EventOption LabOptions_CPU[] = {
         .onOptionChange = 0,
         .onOptionSelect = Lab_SelectCustomTDI,
     },
+    // techs/techs.c
     {
-        .option_kind = OPTKIND_STRING,                                         // the type of option this is; menu, string list, integer list, etc
-        .value_num = sizeof(LabValues_Tech) / 4,                               // number of values for this option
-        .option_val = 0,                                                       // value of this option
-        .menu = 0,                                                             // pointer to the menu that pressing A opens
-        .option_name = "Tech Option",                                          // pointer to a string
-        .desc = "Adjust what the CPU will do upon colliding\nwith the stage.", // string describing what this option does
-        .option_values = LabValues_Tech,                                       // pointer to an array of strings
-        .onOptionChange = 0,
-    },
-    {
-        .option_kind = OPTKIND_STRING,                                      // the type of option this is; menu, string list, integer list, etc
-        .value_num = sizeof(LabValues_Getup) / 4,                           // number of values for this option
-        .option_val = 0,                                                    // value of this option
-        .menu = 0,                                                          // pointer to the menu that pressing A opens
-        .option_name = "Get Up Option",                                     // pointer to a string
-        .desc = "Adjust what the CPU will do after missing\na tech input.", // string describing what this option does
-        .option_values = LabValues_Getup,                                   // pointer to an array of strings
-        .onOptionChange = 0,
+        .option_kind = OPTKIND_MENU,
+        .menu = &TechsMenu,
+        .option_name = "Tech Options",
+        .desc = "Techs, getups, and Tech Invisibility.",
     },
     {
         .option_kind = OPTKIND_STRING,                               // the type of option this is; menu, string list, integer list, etc
@@ -3067,6 +3053,15 @@ void LCancel_CPUThink(GOBJ *event, GOBJ *hmn, GOBJ *cpu)
     CPULOGIC_TECH:
     {
 
+        // no counter in the air: they fall all the way, where there is ground
+        if ((cpu_data->flags.hitstun == 0) && (LabOptions_CPU[OPTCPU_CTRAIR].option_val == 0) && Techs_IsTumbling(cpu_state) &&
+            Techs_FindGround(cpu_data, 1000))
+        {
+            Fighter_ZeroCPUInputs(cpu_data);
+            Techs_Fall(cpu_data, hmn_data);
+            break;
+        }
+
         // if no more hitstun, go to counter
         if (cpu_data->flags.hitstun == 0)
         {
@@ -3077,50 +3072,7 @@ void LCancel_CPUThink(GOBJ *event, GOBJ *hmn, GOBJ *cpu)
             goto CPULOGIC_COUNTER;
         }
 
-        // perform tech behavior
-        int tech_kind = LabOptions_CPU[OPTCPU_TECH].option_val;
-        s8 dir;
-        s8 stickX = 0;
-        s8 sincePress = 0;
-        s8 since2Press = -1;
-        s8 sinceXSmash = -1;
-    TECH_SWITCH:
-        switch (tech_kind)
-        {
-        case (CPUTECH_RANDOM):
-        {
-            tech_kind = (HSD_Randi((sizeof(LabValues_Tech) / 4) - 1) + 1);
-            goto TECH_SWITCH;
-            break;
-        }
-        case (CPUTECH_NEUTRAL):
-        {
-            break;
-        }
-        case (CPUTECH_AWAY):
-        {
-            dir = Fighter_GetOpponentDir(cpu_data, hmn_data);
-            stickX = 127 * (dir * -1);
-            break;
-        }
-        case (CPUTECH_TOWARDS):
-        {
-            dir = Fighter_GetOpponentDir(cpu_data, hmn_data);
-            stickX = 127 * (dir);
-            break;
-        }
-        case (CPUTECH_NONE):
-        {
-            sincePress = -1;
-            break;
-        }
-        }
-
-        // input tech
-        cpu_data->input.timer_LR = sincePress;
-        cpu_data->input.sinceRapidLR = since2Press;
-        cpu_data->cpu.lstickX = stickX;
-        cpu_data->input.timer_lstick_smash_x = sinceXSmash;
+        Techs_Fall(cpu_data, hmn_data);
 
         break;
     }
@@ -3132,50 +3084,8 @@ void LCancel_CPUThink(GOBJ *event, GOBJ *hmn, GOBJ *cpu)
         // if im in downwait, perform getup logic
         if ((cpu_data->state == ASID_DOWNWAITD) || (cpu_data->state == ASID_DOWNWAITU))
         {
-            // perform getup behavior
-            int getup = LabOptions_CPU[OPTCPU_GETUP].option_val;
-            s8 dir;
-            int inputs = 0;
-            s8 stickX = 0;
-            s8 stickY = 0;
-
-        GETUP_SWITCH:
-            switch (getup)
-            {
-            case (CPUGETUP_RANDOM):
-            {
-                getup = (HSD_Randi((sizeof(LabValues_Tech) / 4) - 1) + 1);
-                goto GETUP_SWITCH;
-                break;
-            }
-            case (CPUGETUP_STAND):
-            {
-                stickY = 127;
-                break;
-            }
-            case (CPUGETUP_TOWARD):
-            {
-                dir = Fighter_GetOpponentDir(cpu_data, hmn_data);
-                stickX = 127 * (dir);
-                break;
-            }
-            case (CPUGETUP_AWAY):
-            {
-                dir = Fighter_GetOpponentDir(cpu_data, hmn_data);
-                stickX = 127 * (dir * -1);
-                break;
-            }
-            case (CPUGETUP_ATTACK):
-            {
-                inputs = PAD_BUTTON_A;
-                break;
-            }
-            }
-
-            // input getup option
-            cpu_data->cpu.held = inputs;
-            cpu_data->cpu.lstickX = stickX;
-            cpu_data->cpu.lstickY = stickY;
+            Fighter_ZeroCPUInputs(cpu_data);
+            Techs_GetUp(cpu_data, hmn_data);
         }
 
         // if cpu is in any other down state, do nothing
@@ -3198,6 +3108,9 @@ void LCancel_CPUThink(GOBJ *event, GOBJ *hmn, GOBJ *cpu)
     case (CPUSTATE_COUNTER):
     CPULOGIC_COUNTER:
     {
+
+        // still tumbling: until they act they can land
+        Techs_Fall(cpu_data, hmn_data);
 
         // check if the CPU has been actionable yet
         if (eventData->cpu_isactionable == 0)
@@ -6562,6 +6475,7 @@ void Event_Init(GOBJ *gobj)
     // Init Recording
     Record_Init();
     Extra_Init();
+    Techs_Init();
 
     // Init Input Display
     Inputs_Init();
@@ -6605,6 +6519,8 @@ void Event_Update()
 
     // Check for savestates
     Savestates_Update();
+
+    Techs_Update();
 
     // a routine: who plays, next and back
     Routine_Think();
@@ -6661,6 +6577,9 @@ void Event_Think(GOBJ *event)
         cpu_data->flags.no_reaction_always = 0;
         cpu_data->flags.nudge_disable = 0;
     }
+
+    // a recording of yours is watched: nobody is unseen
+    techs.is_watch = (LabOptions_Record[OPTREC_HMNMODE].option_val == 2);
 
     // Move CPU
     if (pad->down == PAD_BUTTON_DPAD_DOWN)

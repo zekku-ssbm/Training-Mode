@@ -470,8 +470,7 @@ enum cpu_option
     OPTCPU_SDIDIR,
     OPTCPU_TDI,
     OPTCPU_CUSTOMTDI,
-    OPTCPU_TECH,
-    OPTCPU_GETUP,
+    OPTCPU_TECHS,
     OPTCPU_MASH,
     //OPTCPU_RESET,
     OPTCPU_CTRGRND,
@@ -601,20 +600,6 @@ enum cpu_mash
 #define CPUTDI_CUSTOM 4
 #define CPUTDI_NONE 5
 #define CPUTDI_NUM 6
-
-// Tech Definitions
-#define CPUTECH_RANDOM 0
-#define CPUTECH_NEUTRAL 1
-#define CPUTECH_AWAY 2
-#define CPUTECH_TOWARDS 3
-#define CPUTECH_NONE 4
-
-// Getup Definitions
-#define CPUGETUP_RANDOM 0
-#define CPUGETUP_STAND 1
-#define CPUGETUP_AWAY 2
-#define CPUGETUP_TOWARD 3
-#define CPUGETUP_ATTACK 4
 
 // Stick Direction Definitions
 enum STICKDIR
