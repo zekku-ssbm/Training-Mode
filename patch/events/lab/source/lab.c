@@ -2667,6 +2667,7 @@ void LCancel_CPUThink(GOBJ *event, GOBJ *hmn, GOBJ *cpu)
     if ((cpu_state == ASID_GUARDSETOFF) || ((cpu_data->kind == 0xE) && (cpu_state == 344)))
     {
         Fighter_ZeroCPUInputs(cpu_data);
+        cpu_data->cpu.held = PAD_TRIGGER_R; // (the shield stays up by itself, but a partner follows the button)
 
         // check if new shield hit
         if (eventData->cpu_lastshieldstun != cpu_data->moveID)
