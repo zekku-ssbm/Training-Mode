@@ -32,8 +32,7 @@ The first value is the one it opens with. Numbers are as shown.
 |---|---|
 | Training Lab | `General > Fastfall Sound`, `General > Act Sound`, `General > Color Overlays`, `General > Short Hop Indicator` Off, On |
 | Wavedash Training | `Short Hop Indicator` Off, On (On) |
-| Ledgedash Training | `Auto-Reset` On, Off, Swap on Success. `Keep Ledge Invincibility`, `Color Overlays` Off, On |
-| L-Cancel Training | `Target Intangibility` Off, Short, Medium, Long, Always: 15, 30, 60 frames from a hit on |
+| Ledgedash Training | `Auto-Reset` On, Off, Swap on Success. `Color Overlays` Off, On |
 
 The first value is the one it opens with. The first frame to act on is the one after landing lag, hitstun, shieldstun, a throw, a tech or an attack; a move of one fighter alone (a special) is not followed. In the Lab a color is green for as many frames as a drill counts as right, three in free practice; in Ledgedash Training for as long as the ledge's time lasts.
 

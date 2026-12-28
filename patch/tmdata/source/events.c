@@ -1305,7 +1305,6 @@ static EventVars stc_event_vars = {
     .savestate = 0,
     .Drill_Count = Routine_Count,
     .Drill_Try = Routine_Try,
-    .Cues_TintItem = Cues_TintItem,
 };
 static Savestate *stc_savestate;
 static EventDesc *static_eventInfo;

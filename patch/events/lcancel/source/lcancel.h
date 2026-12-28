@@ -1,22 +1,6 @@
 #include "../../../../MexTK/mex.h"
 #include "../../../tmdata/source/events.h"
 
-enum LcOption
-{
-    LCOPT_TARGET,
-    LCOPT_INTANG,
-    LCOPT_HUD,
-    LCOPT_TIPS,
-};
-enum LcIntang
-{
-    LCINTANG_OFF,
-    LCINTANG_SHORT,
-    LCINTANG_MEDIUM,
-    LCINTANG_LONG,
-    LCINTANG_ALWAYS,
-};
-
 typedef struct LCancelData LCancelData;
 typedef struct LCancelAssets LCancelAssets;
 
@@ -26,9 +10,6 @@ struct LCancelData
     LCancelAssets *lcancel_assets;
     GOBJ *barrel_gobj;
     Vec3 barrel_lastpos;
-    u8 barrel_hit;        // this frame
-    u8 barrel_intang;     // frames left that it can't be hit
-    u8 barrel_was_intang; //
     u8 is_fail;        // status of the last l-cancel
     u8 is_fastfall;    // bool used to detect fastfall frame
     u8 fastfall_frame; // frame the player fastfell on
@@ -79,6 +60,5 @@ void LCancel_HUDCamThink(GOBJ *gobj);
 void Barrel_Think(LCancelData *event_data);
 void Barrel_Toggle(GOBJ *menu_gobj, int value);
 GOBJ *Barrel_Spawn(int pos_kind);
-void Barrel_IntangThink(LCancelData *event_data);
 void Barrel_Null();
 void Event_Exit();

@@ -48,15 +48,6 @@ static EventOption LdshOptions_Main[] = {
         .option_values = LdshOptions_Reset,                                                             // pointer to an array of strings
         .onOptionChange = Ledgedash_ToggleAutoReset,
     },
-    // Keep Ledge Invincibility
-    {
-        .option_kind = OPTKIND_STRING,
-        .value_num = sizeof(CueValues_OffOn) / 4,
-        .option_val = 0,
-        .option_name = "Keep Ledge Invincibility",
-        .desc = "It doesn't run out while you hang on the ledge.",
-        .option_values = CueValues_OffOn,
-    },
     // Color Overlays
     CUE_ROW_TINT,
     // HUD
@@ -308,16 +299,6 @@ void Ledgedash_HUDThink(LedgedashData *event_data, FighterData *hmn_data)
             Ledgedash_InitVariables(event_data);
 
             event_data->tip.refresh_num++;
-        }
-
-        // hanging on takes nothing away: every frame of it is the first
-        if ((hmn_data->state == ASID_CLIFFWAIT) && (hmn_data->TM.state_frame >= 1) && (LdshOptions_Main[LDOPT_KEEP].option_val == 1))
-        {
-            Ledgedash_InitVariables(event_data);
-            ftCommonData *ftcommon = *stc_ftcommon;
-            if (hmn_data->hurtstatus.ledge_intang_left == 0)
-                Fighter_ApplyIntang(Fighter_GetGObj(0), ftcommon->cliff_invuln_time);
-            hmn_data->hurtstatus.ledge_intang_left = ftcommon->cliff_invuln_time;
         }
 
         int curr_frame = event_data->hud.timer;

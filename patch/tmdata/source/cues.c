@@ -44,17 +44,6 @@ void Cues_Tint(FighterData *data, int tint)
     return;
 }
 
-// An item that can't be hit has the same color
-void Cues_TintItem(GOBJ *item, int is_intang)
-{
-    ColorOverlay *color = &((ItemData *)item->userdata)->color;
-    if (is_intang)
-        Cues_SetTint(color, &cue_tints[CUETINT_INTANG]);
-    else if (Cues_IsTint(color))
-        memset(color, 0, sizeof(*color));
-    return;
-}
-
 // Another moment: what was before it says nothing
 void Cues_Reset()
 {
