@@ -2004,6 +2004,31 @@ void InfoDisplay_GX(GOBJ *gobj, int pass)
     GXLink_Common(gobj, pass);
     return;
 }
+// The state's name out of its animation's: "Fall" of "PlyFox5K_Share_ACTION_Fall_figatree"
+void Fighter_GetStateName(FighterData *fighter_data, char *out, int size)
+{
+    strcpy(out, "Unknown");
+    SubactionHeader *header = Fighter_GetSubactionHeader(fighter_data, fighter_data->anim_id);
+    if ((header == 0) || (header->symbol == 0)) // (a fighter has no animation of its own for some grabs and throws)
+        return;
+    char *name = header->symbol;
+    while ((name[0] != 0) && ((name[0] != 'N') || (name[1] != '_')))
+        name++;
+    if (name[0] == 0)
+        return;
+    name += 2;
+    int length = 0;
+    for (int i = 0; name[i] != 0; i++)
+    {
+        if (name[i] == '_')
+            length = i;
+    }
+    if ((length == 0) || (length >= size))
+        return;
+    memcpy(out, name, length);
+    out[length] = 0;
+    return;
+}
 void InfoDisplay_Think(GOBJ *gobj)
 {
 
@@ -2081,39 +2106,9 @@ void InfoDisplay_Think(GOBJ *gobj)
                     {
                         if (fighter_data->anim_id != -1)
                         {
-                            SubactionHeader *subHeader = Fighter_GetSubactionHeader(fighter_data, fighter_data->anim_id);
-                            // extract state name from symbol
-                            int pos = 0;
-                            int posStart;
-                            int nameSize = 0;
-                            char *symbol = subHeader->symbol;
-                            for (int i = 0; pos < 50; pos++)
-                            {
-                                // search for "N_"
-                                if ((symbol[pos] == 'N') && (symbol[pos + 1] == '_'))
-                                {
-                                    // posStart = beginning of state name
-                                    pos++;
-                                    posStart = pos + 1;
-
-                                    // search for "_"
-                                    for (int i = 0; pos < 50; pos++)
-                                    {
-                                        if (symbol[pos] == '_')
-                                        {
-                                            nameSize = pos - posStart;
-                                        }
-                                    }
-                                }
-                            }
-                            if (nameSize != 0)
-                            {
-                                // copy string
-                                char stateNameBuffer[50];
-                                memcpy(&stateNameBuffer, &symbol[posStart], nameSize);
-                                stateNameBuffer[nameSize] = 0;
-                                Text_SetText(text, i, "State: %s", &stateNameBuffer);
-                            }
+                            char stateNameBuffer[50];
+                            Fighter_GetStateName(fighter_data, stateNameBuffer, sizeof(stateNameBuffer));
+                            Text_SetText(text, i, "State: %s", stateNameBuffer);
                         }
 
                         else
