@@ -22,6 +22,14 @@ backup
   branchl r12,Playerblock_LoadStaticBlock
   mr  StaticBlock,r3
 
+#A recording from a replay has the port this player had (Extra_SetPorts): its own place, as in the game
+  lwz r3,0x3C(StaticBlock)
+  cmpwi r3,0
+  beq NoReplayPort
+  subi  r3,r3,1
+  b Exit
+NoReplayPort:
+
 #Get Neutral Spawn Table
   bl NeutralRespawnTable
   mflr SpawnTable

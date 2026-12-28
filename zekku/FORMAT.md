@@ -107,7 +107,7 @@ Head, 24 bytes:
 | 0x07 | u8 | items |
 | 0x08 | s32 | the replay's frame the save state is on |
 | 0x0C | u16 | where the items are |
-| 0x0E | u16 | 1: the player's port came after the opponent's in the replay; 2: the player turned around since the state he is in began (a roll forward does); 4: the opponent did |
+| 0x0E | u16 | 1: the player's port came after the opponent's in the replay; 2: the player turned around since the state he is in began (a roll forward does); 4: the opponent did; 0x100: the ports are known, the player's from 0 in the two bits over it, the opponent's in the next two |
 | 0x10 | u8[6] | how often the CPU plays each of its slots when CPU Record Slot is Random; all 0 is as often each |
 | 0x16 | u16 | lead: HMN slot 1 plays this many frames before the controller is the player's, or until a press |
 

@@ -87,6 +87,7 @@ static void (*Stage_PlayAnim)(GOBJ *gobj, int joint, int kind, int unk, float fr
 // other's way before it is pushed). Here the player is always made first: the other way round where the game had it so
 static void (*GObj_Reorder)(int kind, GOBJ *gobj, int p_link, int p_priority, GOBJ *position) = 0x8039032C;
 #define EXTRA_SECOND 1 // the player's port came after the other's in the game
+#define EXTRA_PORTS 0x100 // the two bits over it are the player's port, the next two the opponent's
 #define EXTRA_TURNED 2 // the player turned around since his state began; the next bit: the opponent did
 void Extra_SetOrder(int is_second)
 {
@@ -416,9 +417,21 @@ void Extra_Reset()
     return;
 }
 
+// On Battlefield and Final Destination a fighter comes back over the place of his port. The Lab's players are the first
+// two whatever port they had, and its respawn code goes by a table of its own: told the port, it leaves the game's place
+// (ASM/Additional Codes/Neutral Respawn, which reads this word)
+void Extra_SetPorts()
+{
+    int flags = (extra == 0) ? 0 : ((ExtraHead *)extra)->flags;
+    for (int i = 0; i < 2; i++)
+        Fighter_GetPlayerblock(i)->x3C = (flags & EXTRA_PORTS) ? (1 + ((flags >> (9 + (i * 2))) & 3)) : 0;
+    return;
+}
+
 // The first proc of a frame, right after the timer's
 void Extra_Think(GOBJ *gobj)
 {
+    Extra_SetPorts();
     if ((extra == 0) || (rec_state->is_exist == 0))
         return;
 
