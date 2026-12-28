@@ -1391,6 +1391,9 @@ void EventInit(int page, int eventID, MatchInit *matchData)
         // set to enter fall on match start
         matchData->playerData[i].isEntry = false;
 
+        // a name tag is shown over a fighter with stocks left, in a match by time as well
+        matchData->playerData[i].stocks = 1;
+
         // copy nametag id for the player
         if (i == 0)
         {
