@@ -2473,6 +2473,15 @@ int CPUAction_CheckMultipleState(GOBJ *cpu, int group_kind)
 
     return isActionable;
 }
+// Is there ground below, a little further that way?
+int CPU_IsStageAhead(FighterData *cpu_data, int dir)
+{
+    Vec3 pos, unk;
+    int line, kind;
+    float x = cpu_data->phys.pos.X + (dir * 15);
+    float y = cpu_data->phys.pos.Y + 5;
+    return GrColl_RaycastGround(&pos, &line, &kind, &unk, -1, -1, -1, 0, x, y, x, y - 150, 0);
+}
 int CPU_IsThrown(GOBJ *cpu)
 {
     FighterData *cpu_data = cpu->userdata;
@@ -3310,6 +3319,18 @@ void LCancel_CPUThink(GOBJ *event, GOBJ *hmn, GOBJ *cpu)
         {
             eventData->cpu_state = CPUSTATE_RECOVER;
             goto CPULOGIC_RECOVER;
+        }
+
+        // a jump drifts for as long as there is stage to come down on: from there he makes his way back
+        if (((action_id == CPUACT_JUMPAWAY) || (action_id == CPUACT_JUMPTOWARDS)) && (CPUAction_CheckMultipleState(cpu, 4) == 1))
+        {
+            int dir = Fighter_GetOpponentDir(cpu_data, hmn_data) * ((action_id == CPUACT_JUMPAWAY) ? -1 : 1);
+            if (CPU_IsStageAhead(cpu_data, dir) == 0)
+            {
+                Fighter_ZeroCPUInputs(cpu_data);
+                eventData->cpu_state = CPUSTATE_RECOVER;
+                goto CPULOGIC_RECOVER;
+            }
         }
 
         // perform counter behavior
