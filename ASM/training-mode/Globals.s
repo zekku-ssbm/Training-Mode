@@ -811,7 +811,7 @@ frame perfect shine or jab SDI!"
 
 #region Drills Page Data
 #The page's names, fighters and files are in tmdata/source/events.c
-  .set Drills.NumOfEvents,5 -1
+  .set Drills.NumOfEvents,4 -1
   .set Event_LaserLanding,1
   .set Event_FloatCancel,3
 #endregion

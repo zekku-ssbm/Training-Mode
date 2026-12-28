@@ -1165,7 +1165,7 @@ static EventPage Spacie_Page = {
 
 // Events that are not the original's (zekku/FORMAT.md, "Opening a drill"; zekku/DRILLS.md says what each teaches).
 // ASM/training-mode/Globals.s has their number and who may play the two that are one fighter's.
-#define DRILLS_NUM 5
+#define DRILLS_NUM 4
 #define DRILL_MATCHDATA                      \
     {                                        \
         .timer = MATCH_TIMER_HIDE,           \
@@ -1243,28 +1243,12 @@ static EventDesc FloatCancel = {
     .matchData = &FloatCancel_MatchData,
     .defaultOSD = 0,
 };
-static EventMatchData DashDance_MatchData = DRILL_MATCHDATA;
-static EventDesc DashDance = {
-    .eventName = "Dash Dance\n",
-    .eventDescription = "Make them swing at nothing\nand be back in.\n",
-    .eventTutorial = "",
-    .eventFile = "EvDash",
-    .isChooseCPU = true,
-    .isSelectStage = true,
-    .use_savestates = false,
-    .disable_hazards = true,
-    .scoreType = 0,
-    .callbackPriority = 3,
-    .matchData = &DashDance_MatchData,
-    .defaultOSD = 0,
-};
 #if DRILLS_NUM > 0
 static EventDesc *Drills_Events[] = {
     &TechChase,
     &LaserLanding,
     &EscapeThrow,
     &FloatCancel,
-    &DashDance,
 };
 static EventPage Drills_Page = {
     .name = "Drills",
@@ -1305,7 +1289,6 @@ static EventVars stc_event_vars = {
     .savestate = 0,
     .Drill_Count = Routine_Count,
     .Drill_Try = Routine_Try,
-    .Cues_TintItem = Cues_TintItem,
 };
 static Savestate *stc_savestate;
 static EventDesc *static_eventInfo;

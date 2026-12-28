@@ -5,7 +5,6 @@ enum LdshOption
 {
     LDOPT_START,
     LDOPT_RESET,
-    LDOPT_KEEP,
     LDOPT_TINT,
     LDOPT_HUD,
     LDOPT_TIPS,

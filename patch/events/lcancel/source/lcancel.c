@@ -3,7 +3,6 @@ static char nullString[] = " ";
 
 // Main Menu
 static char **LcOptions_Barrel[] = {"Off", "Stationary", "Move"};
-static char **LcOptions_Intang[] = {"Off", "Short", "Medium", "Long", "Always"};
 static char **LcOptions_HUD[] = {"On", "Off"};
 static EventOption LcOptions_Main[] = {
     // Target
@@ -15,16 +14,6 @@ static EventOption LcOptions_Main[] = {
         .option_name = "Target",                                                  // pointer to a string
         .desc = "Enable a target to attack. Use DPad down to\nmanually move it.", // string describing what this option does
         .option_values = LcOptions_Barrel,                                        // pointer to an array of strings
-        .onOptionChange = 0,
-    },
-    // Target Intangibility
-    {
-        .option_kind = OPTKIND_STRING,
-        .value_num = sizeof(LcOptions_Intang) / 4,
-        .option_val = 0,
-        .option_name = "Target Intangibility",
-        .desc = "How long a target can't be hit after a hit:\n15, 30 or 60 frames, or always.",
-        .option_values = LcOptions_Intang,
         .onOptionChange = 0,
     },
     // HUD
@@ -230,7 +219,6 @@ void Event_Think(GOBJ *event)
 
     LCancel_Think(event_data, hmn_data);
     Barrel_Think(event_data);
-    Barrel_IntangThink(event_data);
 
     return;
 }
@@ -479,7 +467,7 @@ void LCancel_HUDCamThink(GOBJ *gobj)
 {
 
     // if HUD enabled and not paused
-    if ((LcOptions_Main[LCOPT_HUD].option_val == 0) && (Pause_CheckStatus(1) != 2))
+    if ((LcOptions_Main[1].option_val == 0) && (Pause_CheckStatus(1) != 2))
     {
         CObjThink_Common(gobj);
     }
@@ -499,7 +487,7 @@ void Tips_Toggle(GOBJ *menu_gobj, int value)
 void Tips_Think(LCancelData *event_data, FighterData *hmn_data)
 {
 
-    if (LcOptions_Main[LCOPT_TIPS].option_val == 0)
+    if (LcOptions_Main[2].option_val == 0)
     {
         // shield tip
         if (event_data->tip.shield_isdisp == 0) // if not shown
@@ -651,7 +639,7 @@ void Barrel_Think(LCancelData *event_data)
 {
     GOBJ *barrel_gobj = event_data->barrel_gobj;
 
-    switch (LcOptions_Main[LCOPT_TARGET].option_val)
+    switch (LcOptions_Main[0].option_val)
     {
     case (0): // off
     {
@@ -743,32 +731,6 @@ void Barrel_Think(LCancelData *event_data)
     }
     }
 
-    return;
-}
-// A target that was hit can't be hit again for a while, and neither can the one that takes its place
-static int (*Item_SetHurtboxes)(GOBJ *item, int kind) = 0x80271508; // 0 can be hit, 2 can't: a hit goes through
-void Barrel_IntangThink(LCancelData *event_data)
-{
-    static u8 frames[] = {0, 15, 30, 60, 0};
-    int kind = LcOptions_Main[LCOPT_INTANG].option_val;
-    GOBJ *barrel_gobj = event_data->barrel_gobj;
-
-    if (event_data->barrel_hit)
-    {
-        event_data->barrel_hit = 0;
-        event_data->barrel_intang = frames[kind] + 1; // (this frame is not one of them)
-    }
-    if (event_data->barrel_intang > 0)
-        event_data->barrel_intang--;
-    if (barrel_gobj == 0)
-        return;
-
-    int is_intang = (kind == LCINTANG_ALWAYS) || ((kind != LCINTANG_OFF) && (event_data->barrel_intang > 0));
-    if ((is_intang == 0) && (event_data->barrel_was_intang == 0))
-        return;
-    Item_SetHurtboxes(barrel_gobj, is_intang ? 2 : 0);
-    event_vars->Cues_TintItem(barrel_gobj, is_intang);
-    event_data->barrel_was_intang = is_intang;
     return;
 }
 GOBJ *Barrel_Spawn(int pos_kind)
@@ -909,8 +871,7 @@ int Barrel_OnHurt(GOBJ *barrel_gobj)
     // get event data
     LCancelData *event_data = event_vars->event_gobj->userdata;
 
-    event_data->barrel_hit = 1;
-    switch (LcOptions_Main[LCOPT_TARGET].option_val)
+    switch (LcOptions_Main[0].option_val)
     {
     case (0): // off
     {

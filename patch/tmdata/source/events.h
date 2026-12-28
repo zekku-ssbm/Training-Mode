@@ -750,7 +750,6 @@ typedef struct EventVars
     void (*Drill_Count)(int is_good); // a drill's try is over: right or not (zekku/FORMAT.md)
     void (*Drill_Try)(int is_good, int v0, int v1, int v2); // and with numbers of its own
     Cues cues;
-    void (*Cues_TintItem)(GOBJ *item, int is_intang);
     int is_plain_save; // a save state is the fighters only: loading one leaves the clock alone, and neither makes a sound
 } EventVars;
 
@@ -1019,7 +1018,6 @@ void Routine_Tally(int is_good);
 void Runs_Find();
 void Cues_Init();
 void Cues_Reset();
-void Cues_TintItem(GOBJ *item, int is_intang);
 void Runs_Finish();
 char *GetEventName(int page, int event);
 int GetPageEventNum(int page);
