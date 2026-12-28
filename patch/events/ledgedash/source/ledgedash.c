@@ -1154,6 +1154,14 @@ int Fighter_CheckFall(FighterData *hmn_data)
         is_fall = 1;
     }
 
+    // the C-stick lets go of the ledge as well: pushed on this frame
+    float c_x = fabs(hmn_data->input.cstick_x), c_y = hmn_data->input.cstick_y;
+    float c_x_prev = fabs(*(float *)&hmn_data->input.x640), c_y_prev = *(float *)&hmn_data->input.unknown644;
+    if (((c_x >= 0.2875) && (c_x_prev < 0.2875)) || ((c_y <= -0.2875) && (c_y_prev > -0.2875)))
+    {
+        is_fall = 1;
+    }
+
     return is_fall;
 }
 
