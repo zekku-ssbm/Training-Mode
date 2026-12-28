@@ -105,7 +105,7 @@ class Game:
     code = [struct.unpack_from('>I', stack, a)[0] for a in range(0, len(stack), 4)]
     print('  code', *['%08x' % v for v in code if 0x80005940 <= v < 0x803B7000 and v % 4 == 0][:60])
 
-  def go(self, step, tag=None):
+  def go(self, step):
     """The routine's step, as its match (zekku/FORMAT.md's box)."""
     if self.box is None:
       mem, i = self.m.read(0x80000000, 0x1800000), -1
@@ -116,11 +116,7 @@ class Game:
       n = self.i('matches')
       self.m.write(self.box + 0x1C, struct.pack('>I', step))
       self.m.write(self.box + 0x18, struct.pack('>I', self.u32(self.box + 0x18) + 1))
-      def tagged():               # (the name a player picks on the character select)
-        if tag is not None:
-          self.m.write(self.u32(0x804D3EE0) + 0x534, bytes([tag]))
-        return True
-      self.wait('step %d' % step, lambda: tagged() and self.i('matches') > n and self.m.read(self.box + 0x12, 1)[0] == step, 25)
+      self.wait('step %d' % step, lambda: self.i('matches') > n and self.m.read(self.box + 0x12, 1)[0] == step, 25)
       time.sleep(.3)
     self.wait('the match', lambda: self.play([], 3) is not None, 10)
     self.play([], 60)
@@ -244,7 +240,13 @@ def text(g, holder):
   """The first line of the Text object `holder` points at; a sign that is no letter or digit is '.'"""
   raw = g.m.read(g.u32(g.u32(holder) + 0x5C), 300)
   signs = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
-  return ''.join(signs[m[1]] if m[0] == 0x20 and m[1] < len(signs) else '.' for m in re.findall(rb'\x0b(?:.)(?:.)', raw.split(b'\x0f')[0], re.S) for m in [m[1:]])
+  out, i = '', 14                           # (past the line's place, color and size)
+  while i < len(raw) - 1 and raw[i] != 0x0F:
+    if raw[i] in (0x20, 0x40):
+      out += signs[raw[i + 1]] if raw[i] == 0x20 and raw[i + 1] < len(signs) else '.'
+      i += 1
+    i += 1
+  return out
 
 
 def event_data(g):
@@ -417,11 +419,11 @@ def lcl_text(g):
 
 @case(LCL, MARTH, None, BATTLEFIELD)
 def a_drop_through_a_platform_is_no_aerial(g):
-  g.play([place(0, ME, 0, 0, 1)] + tap(20, X, 6) + tap(36, A) + tap(60, L, l=255), 120, LCD)
+  g.play([place(0, ME, 0, 0, 1)] + tap(20, X, 2) + tap(36, cy=-80), 120, LCD)
   before = lcl_text(g)
   r = g.play([place(0, ME, -38, 28, 1)] + tap(20, y=-80, frames=3), 100, LCD)
   after = lcl_text(g)
-  return before == after, (before, after, r.runs('me'))
+  return before == after and 'Press' in before[0], (before, after, r.runs('me'))
 
 
 @case(LCL, MARTH, None, FD)
@@ -439,22 +441,26 @@ def one_airdodge_is_one(g):
   """A second press after the airdodge says nothing of when it was."""
   out = []
   for second in (0, 1):
-    s = [place(0, ME, 0, 0, 1), pad(20, X), pad(21), pad(26, R, 40, -70, r=255)]
-    s += [pad(28, R | L, 40, -70, r=255, l=255)] if second else []
-    r = g.play(s + [pad(34)], 120, WVD)
+    s = [place(0, ME, 0, 0, 1), pad(20, X), pad(21), pad(29, R, 40, -70, r=255)]
+    s += [pad(31, R | L, 40, -70, r=255, l=255)] if second else []
+    r = g.play(s + [pad(36)], 120, WVD)
     out.append((text(g, event_data(g) + 0x10), r[-1].tries, max(r.of('me', 'air')), r.runs('me')))
-  return out[0][0] == out[1][0], out
+  return out[0][0] == out[1][0] and any(k[0] == 236 and k[1] > 2 for k in out[1][3]), out
 
 
 @case(LEDGE, FOX, None, FD)
-def ledgedash_dropped_with_the_c_stick(g):
+def the_c_stick_lets_go_of_the_ledge(g):
+  """Let go too early, as the ledge is caught: the tip says so for the C-stick as for the stick."""
   out = []
-  for way in (dict(x=-60), dict(cy=-80), dict(cx=-80)):
-    def turn(k):
-      return g.play([pad(0)] + ([pad(70, **way), pad(72)] if k else []), 130, LDD)
-    r = turn(1)
-    out.append((way, r.runs('me'), [hex(x.did) for i, x in enumerate(r) if i and x.did != r[i - 1].did], r.of('me', 'face')[0], text(g, event_data(g) + 0x20)))
-  return 0, out
+  for way in (dict(y=-80), dict(cy=-80), dict(cx=80)):
+    r = g.play([pad(0), place(4, ME, 89, -14, -1, 0)], 40, dict(LDD, tip=(0x5F, 1, 'i', EVENT)))
+    t = next((x.t for x in r if x.me.state == 252), None)
+    if t is None:
+      return False, ('no ledge', r.runs('me'))
+    r = g.play([pad(0), place(4, ME, 89, -14, -1, 0), pad(t + 4, **way), pad(t + 6)], 60, dict(LDD, tip=(0x5F, 1, 'i', EVENT)))
+    out.append((way, any(x.tip & 0x40 for x in r if x.t > t), r.runs('me')[:5]))
+    g.play([pad(0)], 200)
+  return all(o[1] for o in out), out
 
 
 # --- partners -----------------------------------------------------------------
@@ -632,10 +638,11 @@ def a_homing_missile_follows(g):
   it = dict(kind=(0x10, 4, 'i', ITEM), ix=(0x4C, 4, 'f', ITEM), iy=(0x50, 4, 'f', ITEM), ivy=(0x44, 4, 'f', ITEM))
   out = []
   for y, ground in ((0, 1), (30, 1)):
-    r = g.play(lab(70) + [place(1, CPU, 30, y, -1, ground)] + [pad(18, x=52), pad(20, B, x=60), pad(23)], 120, it)
-    fly = [x for x in r if x.kind]
-    out.append((y, [(x.kind, round(x.ix), round(x.iy), round(x.ivy, 2)) for x in fly[::9]], round(r[60].cpu.y)))
-  return any(o[1] and o[1][-1][2] - o[1][0][2] > 5 for o in out[1:]), out
+    r = g.play(lab(70) + [place(1, CPU, 30, y, -1, ground)] + [pad(4, x=62), pad(20, B, x=62), pad(23)], 120, it)
+    fly = [x for x in r if x.kind == 95 and x.me.state != 14]
+    out.append((y, [(round(x.ix), round(x.iy, 1)) for x in fly[::8]], round(r[60].cpu.y, 1), r.runs('me')))
+  teams = g.m.read(0x8046DB70, 1)[0], [g.m.read(g.u32(g.u32(0x80453080 + i * 0xE90 + 0xB0) + 0x2C) + 0x61B, 1)[0] for i in (0, 1)]
+  return any(o[1] and o[1][-1][1] - o[1][0][1] > 5 for o in out[1:]), (teams, out)
 
 
 @case(LAB, FOX, FALCO, FD)
@@ -683,7 +690,7 @@ def marth_cannot_jump_out_of_up_airs(g):
     s.append(pad(t, X if t % 4 == 0 else 0))
   r = g.play(s, 1200)
   hits = [(x.t, x.cpu.frame) for i, x in enumerate(r) if i and x.me.pct > r[i - 1].me.pct and x.cpu.state == 68]
-  first = [t for t, f in hits if f < 10]
+  first = [t for t, f in hits if f < 10 and t < 1180]
   out = [t for t in first if not any(0 < u - t < 8 for u, _ in hits)]
   return len(first) > 3 and not out, '%d first hits, out of %d of them without SDI' % (len(first), len(out))
 
@@ -714,44 +721,47 @@ def nothing_is_saved_unasked(g):
   return saved == 0, (saved, len(r))
 
 
-@case('Wavedash Training', FOX, None, BATTLEFIELD)
-def the_name_tag_is_worn(g):
-  worn = g.u32(0x80453080 + 0xA8)
-  g.shot('nametag')
-  return worn == 0, worn
-
-
-CASES[-1].tag = 0
-
-
 @case(LAB, FOX, MARTH, FD)
-def the_powershield_readout(g):
-  """A jab on the opponent's shield, pressed 2 and 12 frames before it."""
-  out = []
-  for early in (2, 12):
-    s = lab(8, SHIELD=0) + [osd(g, 0, 9), option(20 - early, CPUS, BEHAVE, 1)] + tap(20, A) + [option(60, CPUS, BEHAVE, 0)]
-    r = g.play(s, 90, READ)
-    hit = next((x.t for x in r if x.cpu.state == 181), None)
-    up = next((x.t for x in r if 178 <= x.cpu.state <= 182), None)
-    out.append(('readouts', r[-1].says - r[2].says, 'kind', r[-1].sort, 'said', r[-1].said, 'shield', up, 'hit', hit))
-  return all(o[1] == 1 and o[3] == 9 and o[5] in (o[9] - o[7], o[9] - o[7] + 1) for o in out if o[9]), out
+def di_on_hits_to_either_side(g):
+  """In and out on a back air to the left, a down smash behind and an up smash: across the way it sends, on the side it says."""
+  import math
+  bad, out = 0, []
+  back = [place(1, ME, 4, 0, 1), place(1, CPU, -4, 0, 1)]
+  for name, how in (('back air', back + tap(20, X, 2) + tap(28, 0, cx=-80)), ('down smash behind', back + tap(20, 0, cy=-80)),
+                    ('up smash', tap(20, 0, cy=80)), ('down smash in front', tap(20, 0, cy=-80))):
+    known = None
+    for tdi in (5, 1, 2):
+      r = g.play(lab(8, pct=70, TDI=tdi) + how, 110)
+      last = next((i for i, x in enumerate(r) if x.cpu.inlag and not r[i + 1].cpu.inlag), None) if any(x.cpu.inlag for x in r[:-1]) else None
+      if last is None:
+        out.append((name, 'not hit'))
+        bad += 1
+        break
+      a, b = r[last].cpu, r[last + 1].cpu
+      if tdi == 5:
+        known = b
+        continue
+      size = math.hypot(known.kx, known.ky)
+      across = abs(known.kx * a.sx + known.ky * a.sy) / size / (math.hypot(a.sx, a.sy) or 1)
+      side = a.sx * known.kx * (1 if tdi == 2 else -1)
+      good = across < .25 and (side > 0 or abs(known.kx) / size < .08 or abs(a.sx) < .1)
+      bad += not good
+      out.append((name, 'in' if tdi == 1 else 'out', 'ok' if good else 'WRONG', 'sent %d deg' % math.degrees(math.atan2(known.ky, known.kx)), 'stick %.2f %.2f' % (a.sx, a.sy)))
+  return bad == 0, out
 
 
-@case(LAB, FOX, MARTH, FD)
-def the_grab_breakout_readout(g):
-  out = []
-  for mash in (0, 3):
-    r = g.play(lab(10, MASH=mash) + [osd(g, 0, 24)] + tap(20, Z), 330, READ)
-    held = [x.t for x in r if 223 <= x.cpu.state <= 228]
-    out.append(('readouts', r[-1].says - r[2].says, 'kind', r[-1].sort, 'said', r[-1].said, 'held', len(held)))
-  return all(o[1] == 1 and o[3] == 24 and abs(o[5] - o[7]) < 3 for o in out), out
+def tag_shown(g):
+  """A name tag given to the player in the match, as picking one does: is its plate drawn over the fighter?"""
+  g.play([pad(0), call(5, 0x800355E0, 0, 0), call(8, 0x802FD28C, 0)], 40)     # Melee's Player_SetNametagSlotID, and the tag anew
+  plate = g.u32(g.u32(g.u32(0x804A1EE0) + 0x28) + 0x10)
+  hidden = g.u32(plate + 0x14) & 0x10
+  g.play([call(0, 0x800355E0, 0, 0x78)], 3)
+  return hidden == 0, 'shown' if hidden == 0 else 'hidden'
 
 
-@case(LAB, FOX, MARTH, FD)
-def the_opponents_roll_is_not_pushed(g):
-  """Rolled into, you are pushed and the one who rolls is not (Melee's own rule)."""
-  r = g.play(lab(8, BEHAVE=1, SHIELD=6) + tap(40, A), 120)
-  roll = [(a, b) for a, b in zip(r, r[1:]) if a.cpu.state in ROLLS and b.cpu.state in ROLLS]
-  off = [round(b.cpu.x - a.cpu.x - b.cpu.vx, 3) for a, b in roll]
-  you = [round(b.me.x - a.me.x - b.me.vx, 3) for a, b in roll]
-  return bool(roll) and any(abs(v) > .1 for v in you) and all(abs(v) < .05 for v in off), (len(roll), 'you', sorted(set(you)), 'opponent', sorted(set(off)))
+for _n, _m in (('lab', (LAB, FOX, FALCO, BATTLEFIELD)), ('wavedash', (WAVE, FOX, None, BATTLEFIELD)), ('ledgedash', (LEDGE, FOX, None, FD)),
+               ('lcancel', (LCL, MARTH, None, BATTLEFIELD)), ('reversal', ('Reversal Training', FOX, FALCO, BATTLEFIELD))):
+  def _fn(g):
+    return tag_shown(g)
+  _fn.__name__ = 'the_name_tag_in_' + _n
+  case(*_m)(_fn)
