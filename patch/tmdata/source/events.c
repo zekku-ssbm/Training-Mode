@@ -1992,6 +1992,13 @@ int Savestate_Load(Savestate *savestate)
             playerblock->fighterData = fighter_gobj[0];
             playerblock->fighterDataSub = fighter_gobj[1];
 
+            // the block says which of Zelda and Sheik is the one in play: another one than before the load, after a change
+            for (int j = 0; j < 2; j++)
+            {
+                queue[j].fighter = Fighter_GetSubcharGObj(i, j);
+                queue[j].fighter_data = (queue[j].fighter != 0) ? queue[j].fighter->userdata : 0;
+            }
+
             // restore stale moves
             int *stale_queue = Fighter_GetStaleMoveTable(queue[0].fighter_data->ply);
             memcpy(stale_queue, &ft_state->stale_queue, sizeof(ft_state->stale_queue));
