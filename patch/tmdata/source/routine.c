@@ -128,6 +128,25 @@ void Routine_CountMessage(int ply, char *format, int number)
     return;
 }
 
+// The option of this name on a page somewhere within a menu: one that was moved to a page is found by who names it as before
+EventOption *Routine_FindOnPages(EventMenu *menu, char *where, int length)
+{
+    for (int i = 0; i < menu->option_num; i++)
+    {
+        EventMenu *page = (menu->options[i].option_kind == OPTKIND_MENU) ? menu->options[i].menu : 0;
+        for (int j = 0; (page != 0) && (j < page->option_num); j++)
+        {
+            char *name = page->options[j].option_name;
+            if ((name != 0) && (strncmp(name, where, length) == 0) && (name[length] == 0))
+                return &page->options[j];
+        }
+        EventOption *option = (page != 0) ? Routine_FindOnPages(page, where, length) : 0;
+        if (option != 0)
+            return option;
+    }
+    return 0;
+}
+
 // Sets an option as the event's own menu does: "CPU Options > Shield" = "On", or a number for one that counts
 void Routine_SetOption(char *where, char *value)
 {
@@ -153,6 +172,8 @@ void Routine_SetOption(char *where, char *value)
             if ((name != 0) && (strncmp(name, where, length) == 0) && (name[length] == 0))
                 option = &menu->options[i];
         }
+        if (option == 0)
+            option = Routine_FindOnPages(menu, where, length);
         if (option == 0)
             return;
 

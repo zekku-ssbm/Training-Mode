@@ -21,7 +21,7 @@ The first value is the one it opens with. Numbers are as shown.
 
 | Drill | Options |
 |---|---|
-| Tech Chase | `Tech in Place`, `Tech Toward`, `Tech Away`, `Missed Tech` 0 to 100 (25 each): chances next to each other, they need not add up to 100. `Distance` Random, Near, Far. `Their Percent` 0 to 200 (40). `After a Hit` Next Landing, New Round |
+| Tech Chase | the page `Tech Options`, below, with `Lie Still` at 100. `Distance` Random, Near, Far. `Their Percent` 0 to 200 (40). `After a Hit` Next Landing, New Round |
 | Edgeguard | `Side` Random, Left, Right. `Knockback Min`, `Knockback Max` 0 to 250 (85, 115), `Angle Min`, `Angle Max` 0 to 90 (40, 60; 0 is straight out), `Their Percent Min`, `Their Percent Max` 0 to 300 (60, 100): each round picks between the two. `Your Percent` 0 to 300 (0). `Double Jump` On, Off |
 | Laser Landing | `Land Within` 0 to 30 frames (5). `Height` 0 to 40 (14). `Opponent` Stand, Crouch, Shield |
 | Escape a Throw | `Forward Throw`, `Back Throw`, `Up Throw`, `Down Throw` On, Off. `Your Percent` 0 to 200 (40). `DI Needed` 0 to 18 degrees (9). `DI` Either Way, Away, In. `Act Within` 0 to 60 frames (10). `Follow-Up` On, Off |
@@ -40,6 +40,34 @@ The first value is the one it opens with. Numbers are as shown.
 The first value is the one it opens with. The first frame to act on is the one after landing lag, hitstun, shieldstun, a throw, a tech or an attack; a move of one fighter alone (a special) is not followed. In the Lab a color is green for as many frames as a drill counts as right, three in free practice; in Ledgedash Training for as long as the ledge's time lasts.
 
 `patch/tmdata/source/cues.c` does the sounds, the colors and the hops, for any event with functions of its own: include `cues_menu.h`, put its rows in the menu. Their rules are in `cues_logic.h`, without a call into the game; `zekku/test` tries them on a PC.
+
+A page's options may be named without the page: `Tech in Place` is `Tech Options > Tech in Place`.
+
+## Tech Options
+
+One page, the same in Tech Chase and in the Lab (`CPU Options > Tech Options`). The code is `patch/events/techs`: `techs.c` the options and what the opponent does, `techs_pick.h` the rules alone, `hide.c` a fighter nobody sees, `techs_frames.h` the frames. `gcc -std=gnu99 -o t techs_test.c && ./t` in `zekku/tests` checks the rules on a PC.
+
+| Option | Values | |
+|---|---|---|
+| `Tech Option` | Random, Neutral, Away, Towards, None | the original's |
+| `Get Up Option` | Random, Stand, Away, Towards, Attack | the original's |
+| `Tech Invisibility` | Off, On, One Frame | On: the opponent is gone after the frame their techs can be told apart by. One Frame: they are unseen as they fall and tech, and seen for that frame alone |
+| `Extra Frames` | 0 to 20 (0) | with On: seen for so many more. The line below says which frames are left |
+| `Getup Invisibility` | Off, On | the same for the getups after a missed tech |
+| `Tech Sound` | Off, On | a sound on that frame |
+| `Tech in Place`, `Tech Toward`, `Tech Away`, `Missed Tech` | 0 to 100 (25 each) | chances next to each other, they need not add up to 100. For `Tech Option` Random |
+| `Stand`, `Roll Toward`, `Roll Away`, `Getup Attack` | 0 to 100 (25 each) | the same for `Get Up Option` Random |
+| `Lie Still` | 0 to 100 (0) | how often they wait before the getup, 1 to 30 frames |
+| `Tech Lockout` | 0 to 40 frames (0) | no tech so soon after their last one's landing. The game allows a press every 40 frames |
+| `Early Press` | 0 to 100 (0) | hit while tumbling, with no stun left: how often they had pressed already and can't tech for 40 frames |
+
+Toward and away are judged from where you are as they touch the ground.
+
+An unseen fighter is gone with its shadow, its dust, what it holds, its name tag, the second Ice Climber, and the camera's turning after it. It moves, collides and is hit as ever, and what is heard stays. It is back on the frame the game lets it be hit again, on any hit, and with the pause menu; and it is never unseen in a recording that is watched or a moment that was loaded in the middle of a tech.
+
+All of a fighter's techs go on one frame. Were it a frame for each, the frame would tell which it is. `zekku/readable.py` finds the frames in the game's own animations and says how.
+
+After an unseen tech the game says from which frame it could be read and how many frames later you moved, if you had not moved before you could tell.
 
 ## Adding one
 

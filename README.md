@@ -11,6 +11,7 @@ It starts from the original's commit `fa0b9ef` (v3.0-alpha.7.2). The original's 
 - **Take over.** Move while your own game plays back and it is yours from there. A recording can also play a few frames of your game before it hands you the controller, and play the CPU's slots as often as it says.
 - **Six drills** on a page of their own: Tech Chase, Edgeguard, Laser Landing, Escape a Throw, Float Cancel, Dash Dance ([zekku/DRILLS.md](zekku/DRILLS.md)).
 - **More options in the original's events.** The Lab: Fastfall Sound and Act Sound, a sound on the first frame you can; Color Overlays, your fighter red while it can't act, green when it can, yellow once you are late, blue while it can't be hit; Short Hop Indicator, in Wavedash Training too. Ledgedash Training: Swap on Success, Keep Ledge Invincibility and the colors. L-Cancel Training: Target Intangibility.
+- **Tech options.** In the Lab and in Tech Chase: chances for each tech and getup, and Tech Invisibility, which hides the opponent once their tech can be read ([zekku/DRILLS.md](zekku/DRILLS.md#tech-options)).
 - **Every try is kept** in a file on the memory card, if a program put one there.
 - **Powershield Training scores.** Its counter waited for a flag that nothing set.
 - **Recordings follow the replay they were made from.** Speeds are restored after the action, light trigger presses play as light, a held shield keeps its bone, and a file can carry the random seed, raw stick values, platforms and items.
