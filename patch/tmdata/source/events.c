@@ -1605,6 +1605,7 @@ void EventUpdate()
     return;
 }
 
+#include "readouts.c"
 #include "routine_runs.c"
 #include "routine.c"
 #include "routine_css.c"
@@ -1713,6 +1714,7 @@ void OnStartMelee()
 
     Message_Init();
     Tip_Init();
+    Readouts_Start();
     Routine_OldEventStart();
 #ifdef TM_PROBE
     Probe_Start();
