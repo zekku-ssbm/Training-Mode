@@ -3562,16 +3562,22 @@ void DIDraw_Update()
             FighterData *fighter_data = fighter->userdata;
             int ply = fighter_data->ply;
             DIDraw *didraw = &didraws[ply];
+            int sub = (Fighter_GetSubcharGObj(ply, 1) == fighter); // Nana, or whichever of Zelda and Sheik is away: a line of their own
+
+            // a throw lets go with no hitlag: its line is drawn once, with the DI already in it
+            int prev = fighter_data->TM.state_prev[0];
+            int is_let_go = (fighter_data->flags.hitlag == 0) && (fighter_data->flags.hitstun == 1) && (didraw->vertices[sub] == 0) &&
+                            (((prev >= ASID_THROWNF) && (prev <= ASID_THROWNLW)) || ((prev >= ASID_THROWNFF) && (prev <= ASID_THROWNFLW)));
 
             // if in hitlag and hitstun simulate and update trajectory
-            if ((fighter_data->flags.hitlag == 1) && (fighter_data->flags.hitstun == 1))
+            if (((fighter_data->flags.hitlag == 1) && (fighter_data->flags.hitstun == 1)) || is_let_go)
             {
                 // free old
-                if (didraw->vertices[ply] != 0)
+                if (didraw->vertices[sub] != 0)
                 {
-                    HSD_Free(didraw->vertices[ply]);
-                    didraw->num[ply] = 0;
-                    didraw->vertices[ply] = 0;
+                    HSD_Free(didraw->vertices[sub]);
+                    didraw->num[sub] = 0;
+                    didraw->vertices[sub] = 0;
                 }
 
                 //OSReport("######### BEGIN ##########\n");
@@ -3603,6 +3609,9 @@ void DIDraw_Update()
                     cstickX = fighter_data->input.cstick_x;
                     cstickY = fighter_data->input.cstick_y;
                 }
+
+                if (is_let_go)
+                    lstickX = lstickY = cstickX = cstickY = 0;
 
                 // get kb vector
                 Vec3 kb = fighter_data->phys.kb_vel;
@@ -3880,21 +3889,21 @@ void DIDraw_Update()
                 }
 
                 // alloc draw struct
-                didraw->num[ply] = vertices_num + 2; // +2 for ASDI vertices
+                didraw->num[sub] = vertices_num + 2; // +2 for ASDI vertices
                 // alloc vertices
-                didraw->vertices[ply] = calloc(sizeof(Vec2) * (vertices_num + 2));
+                didraw->vertices[sub] = calloc(sizeof(Vec2) * (vertices_num + 2));
 
                 // save ASDI first
-                didraw->vertices[ply][0].X = fighter_data->coll_data.topN_Curr.X;
-                didraw->vertices[ply][0].Y = fighter_data->coll_data.topN_Curr.Y + fighter_data->coll_data.ecbCurr_left.Y;
-                didraw->vertices[ply][1].X = fighter_data->coll_data.topN_Curr.X + asdi_orig.X;
-                didraw->vertices[ply][1].Y = fighter_data->coll_data.topN_Curr.Y + fighter_data->coll_data.ecbCurr_left.Y + asdi_orig.Y;
+                didraw->vertices[sub][0].X = fighter_data->coll_data.topN_Curr.X;
+                didraw->vertices[sub][0].Y = fighter_data->coll_data.topN_Curr.Y + fighter_data->coll_data.ecbCurr_left.Y;
+                didraw->vertices[sub][1].X = fighter_data->coll_data.topN_Curr.X + asdi_orig.X;
+                didraw->vertices[sub][1].Y = fighter_data->coll_data.topN_Curr.Y + fighter_data->coll_data.ecbCurr_left.Y + asdi_orig.Y;
 
                 // save this info to the draw struct
                 for (int i = 0; i < vertices_num; i++)
                 {
-                    didraw->vertices[ply][i + 2].X = DICollData[i].pos.X;
-                    didraw->vertices[ply][i + 2].Y = DICollData[i].pos.Y + ((DICollData[i].ECBLeftY + DICollData[i].ECBTopY) / 2);
+                    didraw->vertices[sub][i + 2].X = DICollData[i].pos.X;
+                    didraw->vertices[sub][i + 2].Y = DICollData[i].pos.Y + ((DICollData[i].ECBLeftY + DICollData[i].ECBTopY) / 2);
 
                     // get vertex color
                     static GXColor airColor = {0, 138, 255, 255};
@@ -3923,11 +3932,11 @@ void DIDraw_Update()
             // if not in hitstun, zero out didraw
             else if (fighter_data->flags.hitstun == 0)
             {
-                if (didraw->vertices[ply] != 0)
+                if (didraw->vertices[sub] != 0)
                 {
-                    HSD_Free(didraw->vertices[ply]);
-                    didraw->num[ply] = 0;
-                    didraw->vertices[ply] = 0;
+                    HSD_Free(didraw->vertices[sub]);
+                    didraw->num[sub] = 0;
+                    didraw->vertices[sub] = 0;
                 }
             }
 
