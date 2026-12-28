@@ -2116,6 +2116,17 @@ int Savestate_Load(Savestate *savestate)
                     memcpy(&fighter_data->dmg, &ft_data->dmg, sizeof(fighter_data->dmg)); // copy hitbox
                     fighter_data->dmg.source = IDToGOBJ(fighter_data->dmg.source);
 
+                    // a file from a replay has the percent in two halves, the second as damage of this very frame: Melee
+                    // counts a hit's knockback from the first alone, as a whole number, so a hit on the first frame
+                    // was weaker. Together again, and the HUD told, by Melee's own way to add
+                    if (fighter_data->dmg.percent_temp != 0)
+                    {
+                        static void (*Fighter_AddPercent)(FighterData *fighter_data, float percent) = 0x8006CC7C;
+                        fighter_data->dmg.percent += fighter_data->dmg.percent_temp;
+                        fighter_data->dmg.percent_temp = 0;
+                        Fighter_AddPercent(fighter_data, 0);
+                    }
+
                     // restore jump variables
                     memcpy(&fighter_data->jump, &ft_data->jump, sizeof(fighter_data->jump)); // copy hitbox
 
