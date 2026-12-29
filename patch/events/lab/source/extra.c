@@ -150,12 +150,10 @@ typedef struct FieldsPose
 typedef struct FieldsJoint
 {
     u8 bone;
-    u8 flags; // 1 its turn is a quaternion; 2 only its size, 4 in the skeleton Melee mixes his own with between two actions; 8 an
-              // item's part that is not to be seen, nothing else of it counts
+    u8 flags; // 1 its turn is a quaternion; 4 in the skeleton Melee mixes his own with between two actions; 8 an item's part that is
+              // not to be seen, nothing else of it follows; 16 its size is 1; 32 the same as the one before
     u16 x2;
-    float rot[4];
-    float trans[3];
-    float scale[3];
+    // float rot[3], the fourth of a quaternion, trans[3], scale[3]: only what the flags do not say
 } FieldsJoint;
 typedef struct FieldsItem
 {
@@ -410,10 +408,29 @@ void Fields_Put(u8 *file, FieldsBytes *these, u8 *to, GOBJ *item)
 static void (*Fighter_BeginAnim)(GOBJ *fighter, float frame, float rate, float length) = 0x8006EBE8;
 static void (*Fighter_PlayAnim)(GOBJ *fighter) = 0x8006E9B4;
 static void (*Fighter_BeginSecond)(FighterData *fighter_data, int anim, float frame, float rate) = 0x8006EDD0;
+// The next of a pose's bones -> the one after it. at keeps the last one's numbers; flags: its flags, and which bone << 8
+FieldsJoint *Fields_ReadJoint(FieldsJoint *joint, float *at, int *flags)
+{
+    *flags = (joint->bone << 8) | joint->flags;
+    float *next = &joint[1];
+    if (joint->flags & (8 | 32))
+        return next;
+    at[0] = *next++;
+    at[1] = *next++;
+    at[2] = *next++;
+    at[3] = (joint->flags & 1) ? *next++ : 0;
+    for (int i = 4; i < 7; i++)
+        at[i] = *next++;
+    for (int i = 7; i < 10; i++)
+        at[i] = (joint->flags & 16) ? 1 : *next++;
+    return next;
+}
+
 void Fields_SetPose(GOBJ *fighter, FieldsPose *pose)
 {
     FighterData *fighter_data = fighter->userdata;
     FieldsJoint *joints = (u8 *)pose + sizeof(FieldsPose);
+    int flags;
     if (pose->length != 0)
         Fighter_BeginAnim(fighter, pose->frame, pose->rate, pose->length);
     if (pose->second >= 0)
@@ -427,26 +444,26 @@ void Fields_SetPose(GOBJ *fighter, FieldsPose *pose)
         JOBJ_RemoveAnims(fighter->hsd_object, 1); // (the joints', not the textures')
     else if (pose->second != -2)
         JOBJ_AnimAll(*(JOBJ **)((int)fighter_data + 0x8AC));
+    float at[10]; // turn, place, size
     for (int i = 0; i < pose->num; i++)
     {
-        JOBJ *jobj = fighter_data->bones[joints[i].bone].joint;
-        if (joints[i].flags & 4)
-            jobj = *(JOBJ **)((int)&fighter_data->bones[joints[i].bone] + 4);
+        joints = Fields_ReadJoint(joints, at, &flags);
+        int bone = flags >> 8;
+        JOBJ *jobj = (flags & 4) ? *(JOBJ **)((int)&fighter_data->bones[bone] + 4) : fighter_data->bones[bone].joint;
         if (jobj == 0)
             continue;
-        if (joints[i].flags & 2)
-        {
-            memcpy(&jobj->scale, joints[i].scale, sizeof(joints[i].scale));
-            continue;
-        }
-        if (joints[i].flags & 1)
+        if (flags & 1)
             jobj->flags |= 1 << 17;
         else
             jobj->flags &= ~(1 << 17);
-        memcpy(&jobj->rot, joints[i].rot, sizeof(joints[i].rot));
-        memcpy(&jobj->trans, joints[i].trans, sizeof(joints[i].trans));
-        memcpy(&jobj->scale, joints[i].scale, sizeof(joints[i].scale));
+        memcpy(&jobj->rot, at, sizeof(jobj->rot));
+        memcpy(&jobj->trans, at + 4, sizeof(jobj->trans));
+        memcpy(&jobj->scale, at + 7, sizeof(jobj->scale));
     }
+    // (the second skeleton's own matrices, which nobody asks for as long as he is in one action)
+    JOBJ *second = *(JOBJ **)((int)fighter_data + 0x8AC);
+    if (second != 0)
+        JOBJ_SetMtxDirtySub(second);
     JOBJ_SetMtxDirtySub(fighter->hsd_object);
     return;
 }
@@ -698,8 +715,9 @@ void Fields_MakeItems(FieldsHead *fields)
             FieldsJoint *joints = &pose[1];
             for (int j = 0; j < pose->num; j++)
             {
+                // (all of an item's are parts to hide: nothing follows one)
                 JOBJ *part = Fields_GetPart(jobj, joints[j].bone);
-                if ((part != 0) && (joints[j].flags & 8))
+                if (part != 0)
                     JOBJ_SetFlags(part, JOBJ_HIDDEN);
             }
         }
