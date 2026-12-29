@@ -1521,6 +1521,7 @@ void EventLoad()
     stc_savestate->is_exist = 0;
     stc_event_vars.savestate = stc_savestate;
     stc_event_vars.is_plain_save = 0;
+    stc_event_vars.is_load_over = 0;
 
     Routine_MatchStart();
     Cues_Init();
@@ -1922,7 +1923,9 @@ void Fighter_Untie(FighterData *fighter_data)
 }
 int Savestate_Load(Savestate *savestate)
 {
-    Cues_Reset();
+    int is_over = stc_event_vars.is_load_over;
+    if (is_over == 0)
+        Cues_Reset();
     typedef struct BackupQueue
     {
         GOBJ *fighter;
@@ -1998,8 +2001,15 @@ int Savestate_Load(Savestate *savestate)
                     // let go of whoever held it before the load
                     Fighter_Untie(fighter_data);
 
+                    // (over a game that plays on the camera follows them as before: going to sleep and waking move its box)
+                    CameraBox camera_kept = *fighter_data->cameraBox;
+
                     // sleep
                     Fighter_EnterSleep(fighter, 0);
+
+                    // a partner who was dead in the state stays asleep, as Melee leaves her until her leader comes back
+                    if ((j == 1) && (ft_data->state == ASID_SLEEP))
+                        continue;
 
                     fighter_data->state = ft_data->state;
                     fighter_data->facing_direction = ft_data->facing_direction;
@@ -2146,10 +2156,11 @@ int Savestate_Load(Savestate *savestate)
                     Fighter_UpdateHurtboxes(fighter_data);
 
                     // remove color overlay
-                    Fighter_ColorRemove(fighter_data, 9);
+                    if (is_over == 0)
+                        Fighter_ColorRemove(fighter_data, 9);
 
                     // restore color
-                    for (int k = 0; k < (sizeof(fighter_data->color) / sizeof(ColorOverlay)); k++)
+                    for (int k = 0; (is_over == 0) && (k < (sizeof(fighter_data->color) / sizeof(ColorOverlay))); k++)
                     {
 
                         ColorOverlay *thiscolor = &fighter_data->color[k];
@@ -2184,7 +2195,8 @@ int Savestate_Load(Savestate *savestate)
                     memcpy(&fighter_data->cb, &ft_data->cb, sizeof(fighter_data->cb)); // copy hitbox
 
                     // stop player SFX
-                    SFX_StopAllFighterSFX(fighter_data);
+                    if (is_over == 0)
+                        SFX_StopAllFighterSFX(fighter_data);
 
                     // Nana does what Popo did a moment ago: not what he did before the load
                     if (fighter_data->flags.ms == 1)
@@ -2198,7 +2210,7 @@ int Savestate_Load(Savestate *savestate)
                     CameraBox *savedcam = &ft_data->cameraBox;
                     void *alloc = thiscam->alloc;
                     CameraBox *next = thiscam->next;
-                    memcpy(thiscam, savedcam, sizeof(CameraBox)); // copy camerabox
+                    memcpy(thiscam, is_over ? &camera_kept : savedcam, sizeof(CameraBox)); // copy camerabox
                     thiscam->alloc = alloc;
                     thiscam->next = next;
 
@@ -2241,7 +2253,7 @@ int Savestate_Load(Savestate *savestate)
 #if TM_DEBUG > 0
                     int dyn_pre_tick = OSGetTick();
 #endif
-                    int dyn_proc_num = 45;
+                    int dyn_proc_num = is_over ? 0 : 45;
 
                     // simulate dynamics a bunch to fall in place
                     for (int d = 0; d < dyn_proc_num; d++)
@@ -2299,10 +2311,13 @@ int Savestate_Load(Savestate *savestate)
             }
 
             // snap camera to the new positions
-            Match_CorrectCamera();
+            if (is_over == 0)
+            {
+                Match_CorrectCamera();
 
-            // stop crowd cheer
-            SFX_StopCrowd();
+                // stop crowd cheer
+                SFX_StopCrowd();
+            }
         }
     }
 
@@ -2311,7 +2326,7 @@ int Savestate_Load(Savestate *savestate)
     {
         SFX_PlayCommon(3);
     }
-    if (isLoaded == 1)
+    if ((isLoaded == 1) && (is_over == 0))
     {
 
         // restore frame
@@ -2412,6 +2427,9 @@ int Savestate_Load(Savestate *savestate)
 
             gobj = gobj_next;
         }
+        // the camera keeps the one of a wind that blows until its frames are over, and would destroy it once more: it has none
+        *(GOBJ **)(0x80452C68 + 0xA0) = 0;
+        memset((void *)(0x80452C68 + 0x8C), 0, 0x14);
 
         // play sfx
         if (stc_event_vars.is_plain_save == 0)

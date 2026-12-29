@@ -124,7 +124,7 @@ Tracks, 28 bytes each, right after the head. Frame 1 is the first after the save
 | 0x0C | u32 | step: if not 0, there is one seed only and each frame's is this much more than the one before |
 | 0x10 | float[2] | heights of Fountain of Dreams' side platforms before frame 0, left and right |
 | 0x18 | u8[2] | 1: that platform is under the floor |
-| 0x1A | u8 | 1 put Randall back, 2 put Fountain of Dreams' platforms back, 4 the game was played without the controller fix that makes a stick at an axis' end 1.0 |
+| 0x1A | u8 | 1 put Randall back, 2 put Fountain of Dreams' platforms back, 4 the game was played without the controller fix that makes a stick at an axis' end 1.0, 8 it was played with Slippi's rule for damage off the screen (past the stage's camera bounds, whatever the camera shows) |
 | 0x1B | u8 | 0 |
 
 Randall's place follows from the replay's frame alone.
@@ -156,6 +156,72 @@ An item, 36 bytes, in a fighter's hand or in the air on the save state's frame:
 | 0x20 | u16 | the attack instance it hits with |
 | 0x22 | u8 | the attack |
 | 0x23 | u8 | 0 |
+
+### The moment's own save state: ZKS2
+
+A recording with a lead starts from a save state some time before the moment. This part, from the next multiple of 4 behind `ZKX1`, carries the save state of the moment itself. When the lead gets to its frame, the game compares: if the fighters are that state already, it goes on; if not, it loads the state over the game that plays, with the clock, the camera and the sound left alone. A press before then takes over and nothing is loaded. Until the hand-over both fighters are also put where the replay has them, each while he is in the replay's action.
+
+Offsets count from this part's first byte.
+
+| At | Type | |
+|---|---|---|
+| 0x00 | char[4] | `ZKS2` |
+| 0x04 | u16 | length of this part |
+| 0x06 | u16 | the frame the state is on, from the first save state's |
+| 0x08 | u16 | 2: the player turned around since the state he is in began; 4: the opponent did |
+| 0x0A | u8 | items |
+| 0x0C | u16 | where the items are, as `ZKX1`'s |
+| 0x0E | u16 | where the recording with the state is, compressed as the file's own; only its save state is read. 0: none, the lead starts on the moment's own state |
+| 0x10 | u16 | where the places are |
+| 0x12 | u16 | frames of places, up to the hand-over |
+
+A place, 12 bytes, two a frame from frame 1 on, the player's and the opponent's: float[2] X and Y, u16 action, u16 0.
+
+### The rest of the game's state: ZKF1
+
+What a save state leaves out, as the game's own bytes: every field of both fighters and of Nana that is a number, their stale moves, the items that are out, the part of the stage that moves, the camera. It is written over the game right after the state loads, and Melee's code goes on from there. One part for the file's own save state and one for `ZKS2`'s, each from the next multiple of 4 behind what is before it. A file may have either, both or none.
+
+Offsets count from this part's first byte. "Compressed" is as the file's own recording is.
+
+| At | Type | |
+|---|---|---|
+| 0x00 | char[4] | `ZKF1` |
+| 0x04 | u16 | length of this part |
+| 0x06 | u16 | 0 for the file's own save state, else `ZKS2`'s frame |
+| 0x08 | u16 | blocks, right behind this head |
+| 0x0A | u16 | the number the game's next attack gets, 0: left as it is |
+| 0x0C | u16 | where the items are |
+| 0x0E | u16 | how many; 0xFFFF: one that is out can't be made again, so `ZKX1`'s or `ZKS2`'s items count |
+| 0x10 | u16 | where the stage's objects are |
+| 0x12 | u16 | how many; with any, Whispy or the Shy Guys go on by themselves |
+
+A block, 20 bytes, bytes of one structure of the game:
+
+| At | Type | |
+|---|---|---|
+| 0x00 | u8 | whose: 0 the player's, 1 the opponent's |
+| 0x01 | u8 | what: 0 the fighter, 1 Nana, 2 his stale moves, 3 the camera, 4 the camera's view of him (whose + 0x10: of Nana), 5 the ends of his C-stick |
+| 0x02 | u16 | spans |
+| 0x04 | u16 | where they are: u16 place in the structure, u16 bytes |
+| 0x06 | u16 | where their bytes are, one after another, compressed |
+| 0x08 | u16 | how many before they were compressed |
+| 0x0A | u16 | pointers |
+| 0x0C | u16 | where they are |
+| 0x0E | u16 | where his pose is, 0 for none |
+| 0x10 | u16 | sets of bones that swing by themselves and can be hit |
+| 0x12 | u16 | where they are |
+
+The C-stick's ends are frames, not bytes: whose + 0x10 times which end (0 right, 1 left, 2 up, 3 down), and spans of u16 first frame after this state and u16 how many. On them the controller fix made the C-stick 1.0 where the replay has 0.9875.
+
+A pointer, 8 bytes: u16 place, u8 kind, u8 index, u32 value. Kinds: 0 the value itself; 1 a fighter's object and 2 his data, index 0 or 1, + 16 for Nana; 3 the joint of the bone index; 4 the structure's own address + value; 5 an item's object and 6 its data.
+
+A pose is for a fighter between two animations: float frame, float speed, float length of the change, float frame and float speed of the second animation, s16 its number or -1, u16 joints; then each joint, 32 bytes: u8 bone, u8 1 where its turn is a quaternion, u16 0, float[4] turn, float[3] place.
+
+A set of bones, 16 bytes: u8 which, u8 bones, u16 where they are, float[3]. Each bone, 156 bytes: float[4] turn, then Melee's record of it from 0x04 on.
+
+An item is a block (its data; whose and what: its owner) and 36 bytes more: u16 item ID, u8 state, u8 1 if somebody's, u8 1 in the hand or 2 on a bone, u8 the bone, u8 frames its script went on, u8 how it is held, float its animation's frame, float[3] turn, float[3] size.
+
+An object of the stage is a block (its data) and 8 bytes more: u16 its number, s16 animation or -1, float frame.
 
 `patch/events/lab/source/extra.c` reads it.
 
