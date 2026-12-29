@@ -555,7 +555,8 @@ def transforms(by_hand):
     there, back = tap(20, B, 3, y=-80), tap(110, B, 3, y=-80)
     before = [option(1, RECORD, 4, 1)] if by_hand else []
     out, bad = [], 0
-    for at in (22, 30, 41, 47, 53, 60, 75, 100, 112, 125, 135, 145, 160):
+    # (the second press comes before the state or after what is compared: a load does not press it again)
+    for at in (22, 26, 30, 35, 41, 47, 53, 59, 113, 118, 125, 130, 135, 145, 160):
       good, seen = same_after_load(g, there + back, at, before=before)
       bad += not good or seen == 'refused'
       out.append((at, seen))
@@ -576,12 +577,14 @@ def nana_dead_or_alive_in_the_state(g):
   """A state saved after her death has her asleep, one from before it brings her back, loaded over a game where she lives
   and over one where she is dead."""
   dies = place(60, ME2, 0, -300, 1, 0)
-  dead = g.play(lab(40) + [dies, save(240), load(300)], 380)
+  # (alive first: only her leader's death or a load brings her back)
   alive = g.play(lab(40) + [save(40), dies, load(240)], 320)
-  asleep = [x.me2.state for x in dead if x.t > 303]
-  awake = [x.me2.state for x in alive if x.t > 243]
-  return (set(asleep) == {11} and 11 not in awake and any(x.me2.state == 11 for x in alive if x.t < 240),
-          (dead and [k for k, _ in __import__('itertools').groupby(asleep)], [k for k, _ in __import__('itertools').groupby(awake)]))
+  dead = g.play(lab(40) + [dies, save(240), load(300)], 380)
+  over = g.play(lab(40) + [load(20)], 100)         # (that state again, over the same game)
+  states = lambda r, a, b: [x.me2.state for x in r if a < x.t < b]  # noqa: E731
+  return (11 not in states(alive, 0, 60) + states(alive, 243, 320) + states(dead, 0, 60) and states(alive, 230, 240)[-1] == 11 and
+          set(states(dead, 303, 380) + states(over, 23, 100)) == {11},
+          [r.runs('me2')[-8:] for r in (alive, dead, over)])
 
 
 # --- more of the Lab ------------------------------------------------------------
