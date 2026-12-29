@@ -481,7 +481,15 @@ void Fields_MakeItems(FieldsHead *fields)
         FieldsItem *this = &these[i];
         ItemData *item_data = item->userdata;
         JOBJ *jobj = item->hsd_object;
+        // (which fighter's items it was counted with, and that it was, stay as the game just made it: one caught or reflected
+        // is another's in the bytes, and the game stops when it takes off more than it counted)
+        int *counted_kind = (int)item_data + 0x514;
+        u32 *flags = (int)item_data + 0xDC8;
+        int kind = *counted_kind;
+        u32 is_counted = *flags & 0x20000;
         Fields_Put(fields, &this->bytes, item_data, item);
+        *counted_kind = kind;
+        *flags = (*flags & ~0x20000) | is_counted;
         memcpy(&jobj->rot, this->rot, sizeof(this->rot));
         memcpy(&jobj->scale, this->scale, sizeof(this->scale));
         jobj->trans = item_data->pos;
