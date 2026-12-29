@@ -204,7 +204,7 @@ A block, 20 bytes, bytes of one structure of the game:
 | 0x02 | u16 | spans |
 | 0x04 | u16 | where they are: u16 place in the structure, u16 bytes |
 | 0x06 | u16 | where their bytes are, one after another, compressed |
-| 0x08 | u16 | how many before they were compressed |
+| 0x08 | u16 | how many before they were compressed; + 0x8000: they are not compressed |
 | 0x0A | u16 | pointers |
 | 0x0C | u16 | where they are |
 | 0x0E | u16 | where his pose is, 0 for none |

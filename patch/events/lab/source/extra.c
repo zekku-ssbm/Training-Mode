@@ -316,8 +316,13 @@ static GOBJ *fields_items[16]; // as they were made
 void Fields_Put(u8 *file, FieldsBytes *these, u8 *to, GOBJ *item)
 {
     // (the decompression writes a little past its end)
-    u8 *bytes = calloc(these->size + 0x200);
-    lz77_decompress(file + these->data, bytes);
+    int is_plain = (these->size & 0x8000) != 0;
+    u8 *bytes = file + these->data;
+    if (is_plain == 0)
+    {
+        bytes = calloc(these->size + 0x200);
+        lz77_decompress(file + these->data, bytes);
+    }
     FieldsSpan *spans = file + these->spans;
     int at = 0;
     for (int i = 0; i < these->span_num; i++)
@@ -325,7 +330,8 @@ void Fields_Put(u8 *file, FieldsBytes *these, u8 *to, GOBJ *item)
         memcpy(to + spans[i].at, bytes + at, spans[i].size);
         at += spans[i].size;
     }
-    HSD_Free(bytes);
+    if (is_plain == 0)
+        HSD_Free(bytes);
     FieldsPtr *ptrs = file + these->ptrs;
     for (int i = 0; i < these->ptr_num; i++)
     {
