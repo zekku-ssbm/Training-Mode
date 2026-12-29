@@ -774,6 +774,17 @@ void Extra_SetFields(int state)
                 Fields_Put(fields, this, ((FighterData *)seen->userdata)->cameraBox, 0);
             continue;
         }
+        if (this->sub == 8)
+        {
+            // Sheik asleep behind Zelda: her needles
+            for (int j = 0; j < 2; j++)
+            {
+                GOBJ *asleep = Fighter_GetSubcharGObj(this->ply, j);
+                if ((asleep != 0) && (((FighterData *)asleep->userdata)->kind == 7))
+                    Fields_Put(fields, this, asleep->userdata, 0);
+            }
+            continue;
+        }
         GOBJ *fighter = Fighter_GetSubcharGObj(this->ply, this->sub & 1);
         if ((fighter != 0) && (this->pose != 0))
             Fields_SetPose(fighter, (u8 *)fields + this->pose);
