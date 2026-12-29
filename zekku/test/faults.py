@@ -511,7 +511,7 @@ def same_after_load(g, how, at, frames=50, gap=12., pct=30, before=()):
   for _ in range(6):                        # (nobody still holds anybody)
     if {(x.me.state, x.cpu.state) for x in g.play([pad(0), option(0, CPUS, MASH, 3)], 60)[-3:]} == {(14, 14)}:
       break
-  r = g.play(s, at + frames * 2, dict(there=(state, 4, 'i')))
+  r = g.rows = g.play(s, at + frames * 2, dict(there=(state, 4, 'i')))
   if not any(x.there for x in r):
     return True, 'refused'
   a = [x for x in r if at <= x.t < at + frames]
@@ -559,6 +559,32 @@ for _n, _w, _how in (('marios_cape', 8, tap(20, B, 3, x=80)), ('doctors_cape', 2
                      ('ness_magnet', NESS, [pad(20, B, y=-80)]), ('zeldas_crystal', ZELDA, tap(20, B, 3)), ('marths_counter', MARTH, tap(20, B, 3, y=-80))):
   _fn = saves(_w, FALCO, [('frame %d' % at, _how, 20 + at) for at in (4, 8, 12, 16, 20, 24)])
   _fn.__name__ = 'saved_with_' + _n + '_up'
+  case(LAB, _w, FALCO, FD)(_fn)
+
+
+def in_flight(how, ats, gap=60.):
+  """A state saved while a shot is on its way: after a load it is on its way again and hits on the same frame."""
+  def fn(g):
+    out, bad = [], 0
+    for at in ats:
+      good, seen = same_after_load(g, how, at, frames=80, gap=gap)
+      hit = [x.t for x in g.rows if x.cpu.state not in (14, 0) and at < x.t]
+      hits = [[t for t in hit if a <= t < a + 80] for a in (at, at + 80)]
+      # (refused is no fault; a shot that hits nobody says nothing)
+      bad += seen != 'refused' and not (good and hits[0] and hits[1] and abs(hits[1][0] - 80 - hits[0][0]) <= 1)
+      out.append((at, seen, [h[:1] for h in hits]))
+    return bad == 0 and any(o[1] != 'refused' for o in out), out
+  return fn
+
+
+for _n, _w, _how, _ats, _gap in (
+    ('marios_fireball', 8, tap(20, B, 3), (45, 60, 70), 60.), ('luigis_fireball', 7, tap(20, B, 3), (45, 60), 50.),
+    ('doctors_pill', 22, tap(20, B, 3), (45, 60, 70), 60.), ('samuss_missile', SAMUS, tap(20, B, 3, x=80), (45, 60, 75), 70.),
+    ('pikachus_jolt', 13, tap(20, B, 3), (45, 60, 75), 50.), ('sheiks_needles', SHEIK, tap(20, B, 3), (40, 44), 70.),
+    ('mewtwos_ball', 10, [pad(20, B), pad(26), pad(60, B), pad(63)], (75, 85), 60.), ('ness_fire', NESS, tap(20, B, 3, x=80), (42, 46), 40.),
+    ('yoshis_egg', YOSHI, tap(20, B, 3, y=80), (50, 60), 50.), ('icicles', ICS, tap(20, B, 3), (45, 60), 40.)):
+  _fn = in_flight(_how, _ats, _gap)
+  _fn.__name__ = 'saved_with_' + _n + '_on_its_way'
   case(LAB, _w, FALCO, FD)(_fn)
 
 
