@@ -490,10 +490,23 @@ GOBJ *Fields_MakeLinked(int kind, int parts, GOBJ *owner)
         // now, pull somebody in, or have landed)
         int state = owner_data->state;
         if (kind == 96)
-            owner_data->state = (parts > 55) ? 212 : (parts > 38) ? 357 : 214;
+            owner_data->state = ((parts > 38) && (parts < 56)) ? 357 : 212;
         else
             owner_data->state = (parts > ((kind == 62) ? 19 : 13)) ? 360 : 212;
+        // (Samus's is twice as long on the ground after four presses at the right time, which she counts)
+        int *presses = (int)owner_data + 0x2240, *in_air = (int)owner_data + 0xE0;
+        int was_presses = *presses, was_in_air = *in_air;
+        if (kind == 96)
+        {
+            *presses = (parts > 55) ? 4 : 0;
+            *in_air = (owner_data->state == 357);
+        }
         GOBJ *item = (kind == 96) ? Grapple_Make(owner, &pos, facing) : Hookshot_Make(owner, &pos, facing, kind);
+        if (kind == 96)
+        {
+            *presses = was_presses;
+            *in_air = was_in_air;
+        }
         owner_data->state = state;
         return item;
     }
