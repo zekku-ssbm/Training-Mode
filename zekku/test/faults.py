@@ -484,9 +484,10 @@ def nanas_shield_is_endless_too(g):
 
 @case(LAB, ICS, FOX, FD)
 def nana_forgets_what_was_before_the_load(g):
-  """Popo runs, the state is loaded in the middle of it and nobody touches the controller: she stands."""
-  r = g.play(lab(40) + [save(40), pad(60, x=80), pad(84, x=-80), pad(100), load(100)], 200)
-  after = [x.me2 for x in r if x.t > 101]
+  """Popo runs, the state is loaded in the middle of it and nobody touches the controller: she stands, as she did when it
+  was saved (she needs a while to be back beside him before)."""
+  r = g.play(lab(40) + [save(200), pad(220, x=80), pad(244, x=-80), pad(260), load(260)], 360)
+  after = [x.me2 for x in r if x.t > 261]
   return max(abs(a.x - after[0].x) for a in after) < 2, (r.runs('me2')[-6:], [round(a.x, 1) for a in after][::12])
 
 
@@ -500,13 +501,17 @@ def moving_the_opponent_brings_nana(g):
 
 def same_after_load(g, how, at, frames=50, gap=12., pct=30, before=()):
   """What follows a state saved in the middle of a move, loaded again: the same frames."""
-  s = lab(gap, pct=pct, TDI=5) + list(before) + how + [save(at), load(at + frames)]
+  # (after the load the player goes on as he did after the save: what he held, and what he pressed next)
+  pads = [c for c in how if c[1] == PAD]
+  held = [(at + frames, *c[1:]) for c in pads if c[0] <= at][-1:]
+  again = held + [(c[0] + frames, *c[1:]) for c in pads if at < c[0] < at + frames]
+  s = lab(gap, pct=pct, TDI=5) + list(before) + [c for c in how if c[0] < at + frames] + [save(at), load(at + frames)] + again
   state = g.u32(g.u32(PROBE + AT['x'] + 4) + 0x2C)
   g.m.write(state, bytes(8))
   for _ in range(6):                        # (nobody still holds anybody)
     if {(x.me.state, x.cpu.state) for x in g.play([pad(0), option(0, CPUS, MASH, 3)], 60)[-3:]} == {(14, 14)}:
       break
-  r = g.play(s, at + frames * 2, dict(there=(state, 4, 'i')))
+  r = g.rows = g.play(s, at + frames * 2, dict(there=(state, 4, 'i')))
   if not any(x.there for x in r):
     return True, 'refused'
   a = [x for x in r if at <= x.t < at + frames]
@@ -549,13 +554,47 @@ for _n, _w in (('fox', FOX), ('falcon', FALCON), ('sheik', SHEIK), ('samus', SAM
   case(LAB, _w, FALCO, FD)(_fn)
 
 
+# (what turns shots around or takes them in, saved while it is up; a file cannot begin on those frames)
+for _n, _w, _how in (('marios_cape', 8, tap(20, B, 3, x=80)), ('doctors_cape', 22, tap(20, B, 3, x=80)), ('foxs_reflector', FOX, [pad(20, B, y=-80)]),
+                     ('ness_magnet', NESS, [pad(20, B, y=-80)]), ('zeldas_crystal', ZELDA, tap(20, B, 3)), ('marths_counter', MARTH, tap(20, B, 3, y=-80))):
+  _fn = saves(_w, FALCO, [('frame %d' % at, _how, 20 + at) for at in (4, 8, 12, 16, 20, 24)])
+  _fn.__name__ = 'saved_with_' + _n + '_up'
+  case(LAB, _w, FALCO, FD)(_fn)
+
+
+def in_flight(how, ats, gap=60.):
+  """A state saved while a shot is on its way: after a load it is on its way again and hits on the same frame."""
+  def fn(g):
+    out, bad = [], 0
+    for at in ats:
+      good, seen = same_after_load(g, how, at, frames=80, gap=gap)
+      hit = [x.t for x in g.rows if x.cpu.state not in (14, 0) and at < x.t]
+      hits = [[t for t in hit if a <= t < a + 80] for a in (at, at + 80)]
+      # (refused is no fault; a shot that hits nobody says nothing)
+      bad += seen != 'refused' and not (good and hits[0] and hits[1] and abs(hits[1][0] - 80 - hits[0][0]) <= 1)
+      out.append((at, seen, [h[:1] for h in hits]))
+    return bad == 0 and any(o[1] != 'refused' for o in out), out
+  return fn
+
+
+for _n, _w, _how, _ats, _gap in (
+    ('marios_fireball', 8, tap(20, B, 3), (45, 60, 70), 60.), ('luigis_fireball', 7, tap(20, B, 3), (45, 60), 50.),
+    ('doctors_pill', 22, tap(20, B, 3), (45, 60, 70), 60.), ('samuss_missile', SAMUS, tap(20, B, 3, x=80), (45, 60, 75), 70.),
+    ('pikachus_jolt', 13, tap(20, B, 3), (45, 60, 75), 50.), ('sheiks_needles', SHEIK, tap(20, B, 3), (40, 44), 70.),
+    ('mewtwos_ball', 10, [pad(20, B), pad(26), pad(60, B), pad(63)], (75, 85), 60.), ('ness_fire', NESS, tap(20, B, 3, x=80), (42, 46), 40.),
+    ('yoshis_egg', YOSHI, tap(20, B, 3, y=80), (50, 60), 50.), ('icicles', ICS, tap(20, B, 3), (45, 60), 40.)):
+  _fn = in_flight(_how, _ats, _gap)
+  _fn.__name__ = 'saved_with_' + _n + '_on_its_way'
+  case(LAB, _w, FALCO, FD)(_fn)
+
+
 def transforms(by_hand):
   """Down B to the other one and back, a state saved on frames all through it: the one behind sleeps meanwhile."""
   def fn(g):
     there, back = tap(20, B, 3, y=-80), tap(110, B, 3, y=-80)
     before = [option(1, RECORD, 4, 1)] if by_hand else []
     out, bad = [], 0
-    for at in (22, 30, 41, 47, 53, 60, 75, 100, 112, 125, 135, 145, 160):
+    for at in (22, 26, 30, 35, 41, 47, 53, 59, 75, 90, 105, 113, 118, 125, 130, 135, 145, 160):
       good, seen = same_after_load(g, there + back, at, before=before)
       bad += not good or seen == 'refused'
       out.append((at, seen))
@@ -576,12 +615,14 @@ def nana_dead_or_alive_in_the_state(g):
   """A state saved after her death has her asleep, one from before it brings her back, loaded over a game where she lives
   and over one where she is dead."""
   dies = place(60, ME2, 0, -300, 1, 0)
-  dead = g.play(lab(40) + [dies, save(240), load(300)], 380)
+  # (alive first: only her leader's death or a load brings her back)
   alive = g.play(lab(40) + [save(40), dies, load(240)], 320)
-  asleep = [x.me2.state for x in dead if x.t > 303]
-  awake = [x.me2.state for x in alive if x.t > 243]
-  return (set(asleep) == {11} and 11 not in awake and any(x.me2.state == 11 for x in alive if x.t < 240),
-          (dead and [k for k, _ in __import__('itertools').groupby(asleep)], [k for k, _ in __import__('itertools').groupby(awake)]))
+  dead = g.play(lab(40) + [dies, save(240), load(300)], 380)
+  over = g.play(lab(40) + [load(20)], 100)         # (that state again, over the same game)
+  states = lambda r, a, b: [x.me2.state for x in r if a < x.t < b]  # noqa: E731
+  return (11 not in states(alive, 0, 60) + states(alive, 243, 320) + states(dead, 0, 60) and states(alive, 230, 240)[-1] == 11 and
+          set(states(dead, 303, 380) + states(over, 23, 100)) == {11},
+          [r.runs('me2')[-8:] for r in (alive, dead, over)])
 
 
 # --- more of the Lab ------------------------------------------------------------
