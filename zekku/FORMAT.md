@@ -125,7 +125,7 @@ Tracks, 28 bytes each, right after the head. Frame 1 is the first after the save
 | 0x10 | float[2] | heights of Fountain of Dreams' side platforms before frame 0, left and right |
 | 0x18 | u8[2] | 1: that platform is under the floor |
 | 0x1A | u8 | 1 put Randall back, 2 put Fountain of Dreams' platforms back, 4 the game was played without the controller fix that makes a stick at an axis' end 1.0, 8 it was played with Slippi's rule for damage off the screen (past the stage's camera bounds, whatever the camera shows), 16 with its rule for the side Whispy blows to (a dying fighter is on neither), 32 with its rule for one who falls against the screen (he stays where he died), 64 with UCF 0.84 (SDI over two frames, on shield too, a shield drop's stick held a second frame, a spot dodge kept back on platforms only, a dash back toward where he faces, and one out of crouch) |
-| 0x1B | u8 | 0 |
+| 0x1B | u8 | who has fewer stocks on frame 0, by which Melee works out how long a grab, a burial or a sleep holds: 1 nobody, 2 the player, 3 the opponent, 0 not known |
 
 Randall's place follows from the replay's frame alone.
 

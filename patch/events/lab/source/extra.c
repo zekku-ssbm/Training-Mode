@@ -27,7 +27,7 @@ typedef struct ExtraTrack
     float height[2]; // the platforms before the save state's frame
     u8 hidden[2];
     u8 parts;
-    u8 x1b;
+    u8 behind; // who has fewer stocks: 1 nobody, 2 the player, 3 the other, 0 not known
 } ExtraTrack;
 typedef struct ExtraMove
 {
@@ -1153,11 +1153,13 @@ void Extra_SetPorts()
 
 // The first proc of a frame, right after the timer's
 // The fighters of a recording with Slippi's own rules (Offscreen Damage.asm, Whispy Side.asm and Screen Fall *.asm read it): 0x58, and which
-#define UCF84_ON 0x2430 // UCF84_On (Header.s)
+#define UCF84_ON 0x2430    // UCF84_On (Header.s)
+#define TM_STANDING 0x2431 // TM_Standing
 void Extra_Mark()
 {
     int mark_rec = (extra != 0) && (rec_state->is_exist != 0);
     int parts = mark_rec ? Extra_GetTrack()->parts : 0;
+    int behind = mark_rec ? Extra_GetTrack()->behind : 0;
     int mark = ((parts & EXTRA_OFFSCREEN) ? 1 : 0) | ((parts & EXTRA_WHISPY) ? 2 : 0) | ((parts & EXTRA_SCREENFALL) ? 4 : 0);
     for (int i = 0; i < 2; i++)
     {
@@ -1168,6 +1170,9 @@ void Extra_Mark()
             GOBJ *fighter = Fighter_GetSubcharGObj(i, j);
             if (fighter != 0)
                 *(u8 *)((int)fighter->userdata + UCF84_ON) = is_played ? ((parts & EXTRA_UCF84) ? 1 : 2) : 0;
+            // (his place by stocks, for how long a grab holds him: Standing.asm)
+            if (fighter != 0)
+                *(u8 *)((int)fighter->userdata + TM_STANDING) = (behind == 0) ? 0 : (behind == (2 + i)) ? 2 : 1;
             if (fighter != 0)
                 *(u8 *)((int)fighter->userdata + 0x23F3) = (mark != 0) ? (0x58 | mark) : 0; // MEX_align (Header.s)
         }
