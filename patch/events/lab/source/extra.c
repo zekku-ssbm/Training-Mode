@@ -166,7 +166,7 @@ typedef struct FieldsItem
     u8 bone;
     u8 steps;    // so many frames its script went on
     u8 hold_kind;
-    float frame; // its animation's
+    float frame, rate; // its animation's
     float rot[3], scale[3];
 } FieldsItem;
 typedef struct FieldsSpan
@@ -610,9 +610,9 @@ void Fields_MakeItems(FieldsHead *fields)
             Fields_SetParts(fields, this, item);
             continue;
         }
-        // (its animation goes at its own speed: a sword's swing)
+        // (its animation goes at its own speed: a sword's swing, the flight of a Shy Guy that was hit)
         static void (*JObj_SetRate)(JOBJ *jobj, float rate) = 0x8000BA0C;
-        JObj_SetRate(jobj, *(float *)((int)item_data + 0x5D0));
+        JObj_SetRate(jobj, this->rate);
         memcpy(&jobj->rot, this->rot, sizeof(this->rot));
         memcpy(&jobj->scale, this->scale, sizeof(this->scale));
         jobj->trans = item_data->pos;
@@ -720,6 +720,22 @@ void Kirby_SetCopy(GOBJ *kirby, int kind)
     return;
 }
 
+// His animation has begun again on its way (Pikachu under his Thunder): his script goes by all of its frames, and the load played
+// it only to the frame the animation is on. From its start to where it is; true if there was something to play
+int Fighter_PlayScript(FighterData *fighter_data)
+{
+    static void (*Fighter_SkipScript)(GOBJ *fighter) = 0x80073354; // (as the load does: no sounds)
+    int action = *(int *)((int)fighter_data + 0x14);
+    if ((*(float *)((int)fighter_data + 0x898) == 0) || (action < 0) || (fighter_data->flags.is_thrown == 1))
+        return 0;
+    float *timer = (int)fighter_data + 0x3E4;
+    *timer = -timer[1];                                                                                       // its clock
+    *(u32 *)((int)fighter_data + 0x3EC) = *(u32 *)(*(u32 *)((int)fighter_data + 0x24) + (action * 0x18) + 0xC); // its start
+    *(int *)((int)fighter_data + 0x3F0) = 0;                                                                   // no loop yet
+    Fighter_SkipScript(fighter_data->fighter);
+    return 1;
+}
+
 // That save state was loaded: the rest of the fighters, the items and the stage as the game had them
 static u8 *stc_game_camera = 0x80452C68; // Melee's Camera
 static int (*Match_GetKOs)(GOBJ *fighter) = 0x8016C75C;
@@ -765,6 +781,8 @@ void Extra_SetFields(int state)
             continue;
         Fields_SetChains(fields, this, fighter);
         Fields_Put(fields, this, (this->sub == 2) ? Fighter_GetStaleMoveTable(this->ply) : fighter->userdata, 0);
+        if ((this->sub < 2) && Fighter_PlayScript(fighter->userdata))
+            Fields_Put(fields, this, fighter->userdata, 0); // (what the script did on its way)
         // Nana taunts when her player's KOs are not as many as she remembers: here they are this match's, not her game's
         if (this->sub == 1)
             *(int *)((int)fighter->userdata + 0x1B14) = Match_GetKOs(fighter);

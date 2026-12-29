@@ -1302,7 +1302,7 @@ typedef struct ItemKept
     JOBJ *joints[ITEM_JOINTS];
     Vec4 rot;
     Vec3 scale;
-    float frame;
+    float frame, rate;
     JOBJ *follows; // the fighter's joint it is on
     GOBJ *made;
     u8 bytes[ITEM_SIZE];
@@ -1747,6 +1747,7 @@ void OnStartMelee()
 static u16 item_own[][2] = {{0x0, 0x10}, {0xD4, 0x374}, {0x3B0, 0x3B4}, {0x47C, 0x4A8}, {0x514, 0x518}, {0x520, 0x524}, {0x548, 0x5CC}, {0xB54, 0xBCC}};
 static void (*JObj_SetRate)(JOBJ *jobj, float rate) = 0x8000BA0C;
 static float (*JObj_GetFrame)(JOBJ *jobj) = 0x8000BDB4;
+static float (*JObj_GetRate)(JOBJ *jobj) = 0x8000BD28;
 static void (*JOBJ_FollowJoint)(JOBJ *jobj, JOBJ *to) = 0x8000C2F8;
 
 // the joints of an item's model, in the game's order
@@ -1847,6 +1848,7 @@ void Items_Save(Savestate *savestate)
         this->rot = jobj->rot;
         this->scale = jobj->scale;
         this->frame = JObj_GetFrame(jobj);
+        this->rate = JObj_GetRate(jobj);
         this->follows = 0;
         for (int *link = *(int **)((int)jobj + 0x80); link != 0; link = (int *)link[0])
             if ((link[1] & 0x70000000) == 0x10000000)
@@ -1930,7 +1932,7 @@ void Items_Load(Savestate *savestate)
             *to = Items_Now(kept->first, *(u32 *)(this->bytes + i), *to, this, joints);
         }
         *flags = (*flags & ~0x20000) | is_counted;
-        JObj_SetRate(jobj, *(float *)((int)item_data + 0x5D0));
+        JObj_SetRate(jobj, this->rate);
         jobj->rot = this->rot;
         jobj->scale = this->scale;
         jobj->trans = item_data->pos;
