@@ -592,6 +592,7 @@ void Fields_SetStage(FieldsHead *fields)
 
 // That save state was loaded: the rest of the fighters, the items and the stage as the game had them
 static u8 *stc_game_camera = 0x80452C68; // Melee's Camera
+static int (*Match_GetKOs)(GOBJ *fighter) = 0x8016C75C;
 void Extra_SetFields(int state)
 {
     FieldsHead *fields = extra_fields[state];
@@ -624,6 +625,9 @@ void Extra_SetFields(int state)
             continue;
         Fields_SetChains(fields, this, fighter);
         Fields_Put(fields, this, (this->sub == 2) ? Fighter_GetStaleMoveTable(this->ply) : fighter->userdata, 0);
+        // Nana taunts when her player's KOs are not as many as she remembers: here they are this match's, not her game's
+        if (this->sub == 1)
+            *(int *)((int)fighter->userdata + 0x1B14) = Match_GetKOs(fighter);
     }
     Fields_SetStage(fields);
     if (fields->attacks != 0)
