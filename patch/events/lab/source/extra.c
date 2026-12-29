@@ -486,6 +486,17 @@ void Fields_MakeItems(FieldsHead *fields)
         memcpy(&jobj->scale, this->scale, sizeof(this->scale));
         jobj->trans = item_data->pos;
         JOBJ_SetMtxDirtySub(jobj);
+        if ((this->kind == 56) || (this->kind == 57))
+        {
+            // Fox's Illusion and Falco's Phantasm keep the model their ghost is loaded from, and the ghost. One not there yet
+            // is made by the game when it is time
+            static JOBJ *(*Illusion_MakeGhost)(GOBJ *item) = 0x8029CD78;
+            int *vars = (int)item_data + 0xDD4;
+            vars[0] = **(int **)(*(int *)((int)item_data + 0xC4) + 0x10);
+            vars[2] = 0;
+            if (this->state == 2)
+                vars[2] = Illusion_MakeGhost(item);
+        }
         if (this->kind == 99)
             Turnip_SetFace(item, 0, *(int *)((int)item_data + 0xDD8));
     }

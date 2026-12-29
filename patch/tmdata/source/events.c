@@ -2427,6 +2427,9 @@ int Savestate_Load(Savestate *savestate)
 
             gobj = gobj_next;
         }
+        // the camera keeps the one of a wind that blows until its frames are over, and would destroy it once more: it has none
+        *(GOBJ **)(0x80452C68 + 0xA0) = 0;
+        memset((void *)(0x80452C68 + 0x8C), 0, 0x14);
 
         // play sfx
         if (stc_event_vars.is_plain_save == 0)
