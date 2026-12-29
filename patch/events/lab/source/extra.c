@@ -27,12 +27,12 @@ typedef struct ExtraTrack
     float height[2]; // the platforms before the save state's frame
     u8 hidden[2];
     u8 parts;
-    u8 x1b;
+    u8 behind; // who has fewer stocks: 1 nobody, 2 the player, 3 the other, 0 not known
 } ExtraTrack;
 typedef struct ExtraMove
 {
     u16 frame; // from the save state's, 0
-    u8 side;   // 0 left
+    u8 side;   // 0 left, 1 right. 2 to 4 is no platform: from here on ExtraTrack.behind is 1 to 3
     u8 hidden;
     float height;
     float step; // a frame, from the next one on
@@ -41,6 +41,9 @@ typedef struct ExtraMove
 #define EXTRA_RANDALL 1 // ExtraTrack.parts
 #define EXTRA_FOUNTAIN 2
 #define EXTRA_OFFSCREEN 8   // the game was played with Slippi's rule for damage off the screen: past the stage's camera bounds
+#define EXTRA_WHISPY 16     // ...and its rule for the side Whispy blows to: a dying fighter is on neither
+#define EXTRA_SCREENFALL 32 // ...and its rule for one who falls against the screen: he stays where he died
+#define EXTRA_UCF84 64      // the game was played with UCF 0.84: more chances for SDI and shield drops than 0.8 has
 #define EXTRA_NOCARDINALS 4 // the game was played without the fix that makes a stick at an axis' end 1.0
 typedef struct ExtraItem
 {
@@ -120,7 +123,7 @@ typedef struct FieldsBytes
     u16 ptrs; // FieldsPtr
     u16 pose; // FieldsPose, 0 for none
     u16 chain_num;
-    u16 chains; // FieldsChain
+    u16 chains; // FieldsChain; of a linked item its parts, FieldsBytes
 } FieldsBytes;
 // A tail or an ear that swings by itself and can be hit
 typedef struct FieldsChain
@@ -147,10 +150,11 @@ typedef struct FieldsPose
 typedef struct FieldsJoint
 {
     u8 bone;
-    u8 is_quaternion;
+    u8 flags; // 1 its turn is a quaternion; 2 only its size, 4 in the skeleton Melee mixes his own with between two actions
     u16 x2;
     float rot[4];
     float trans[3];
+    float scale[3];
 } FieldsJoint;
 typedef struct FieldsItem
 {
@@ -158,11 +162,11 @@ typedef struct FieldsItem
     u16 kind;
     u8 state;
     u8 is_owned; // 0 nobody's
-    u8 hold;     // 1 in its owner's hand, 2 it hangs on his bone, 0 neither
+    u8 hold;     // 1 in its owner's hand, 2 it hangs on his bone, 3 on his hand, but it is not the item he holds, 0 neither
     u8 bone;
     u8 steps;    // so many frames its script went on
     u8 hold_kind;
-    float frame; // its animation's
+    float frame, rate; // its animation's
     float rot[3], scale[3];
 } FieldsItem;
 typedef struct FieldsSpan
@@ -316,8 +320,13 @@ static GOBJ *fields_items[16]; // as they were made
 void Fields_Put(u8 *file, FieldsBytes *these, u8 *to, GOBJ *item)
 {
     // (the decompression writes a little past its end)
-    u8 *bytes = calloc(these->size + 0x200);
-    lz77_decompress(file + these->data, bytes);
+    int is_plain = (these->size & 0x8000) != 0;
+    u8 *bytes = file + these->data;
+    if (is_plain == 0)
+    {
+        bytes = calloc(these->size + 0x200);
+        lz77_decompress(file + these->data, bytes);
+    }
     FieldsSpan *spans = file + these->spans;
     int at = 0;
     for (int i = 0; i < these->span_num; i++)
@@ -325,7 +334,8 @@ void Fields_Put(u8 *file, FieldsBytes *these, u8 *to, GOBJ *item)
         memcpy(to + spans[i].at, bytes + at, spans[i].size);
         at += spans[i].size;
     }
-    HSD_Free(bytes);
+    if (is_plain == 0)
+        HSD_Free(bytes);
     FieldsPtr *ptrs = file + these->ptrs;
     for (int i = 0; i < these->ptr_num; i++)
     {
@@ -346,10 +356,29 @@ void Fields_Put(u8 *file, FieldsBytes *these, u8 *to, GOBJ *item)
         }
         else if (ptr->kind == 4)
             value += (u32)to;
+        else if (ptr->kind == 7)
+        {
+            // (somebody else's bone, value which: what holds him)
+            GOBJ *other = Fighter_GetSubcharGObj(ptr->index & 0xF, ptr->index >> 4);
+            value = (other == 0) ? 0 : ((FighterData *)other->userdata)->bones[value].joint;
+        }
         else if ((ptr->kind == 5) || (ptr->kind == 6))
         {
             GOBJ *other = fields_items[ptr->index];
             value = (other == 0) ? 0 : (ptr->kind == 5) ? other : other->userdata;
+        }
+        else if (ptr->kind == 8)
+        {
+            // (which player, value how many bytes: Practice's have their own numbers)
+            GOBJ *other = Fighter_GetSubcharGObj(ptr->index, 0);
+            if (other == 0)
+                continue;
+            if (value == 1)
+            {
+                *(to + ptr->at) = ((FighterData *)other->userdata)->ply;
+                continue;
+            }
+            value = ((FighterData *)other->userdata)->ply;
         }
         *(u32 *)(to + ptr->at) = value;
     }
@@ -368,19 +397,34 @@ void Fields_SetPose(GOBJ *fighter, FieldsPose *pose)
         Fighter_BeginAnim(fighter, pose->frame, pose->rate, pose->length);
     if (pose->second >= 0)
         Fighter_BeginSecond(fighter_data, pose->second, pose->second_frame, pose->second_rate);
+    // (-2: only his bones, turned by his move besides its animation. -3: an action without one, such as a shield held up:
+    // what is left of another one's would go on, and the next without its own would wait for it to end)
+    static void (*JOBJ_RemoveAnims)(JOBJ *jobj, int of) = 0x8036F550;
     if (pose->length != 0)
         Fighter_PlayAnim(fighter);
-    else
+    else if (pose->second == -3)
+        JOBJ_RemoveAnims(fighter->hsd_object, 1); // (the joints', not the textures')
+    else if (pose->second != -2)
         JOBJ_AnimAll(*(JOBJ **)((int)fighter_data + 0x8AC));
     for (int i = 0; i < pose->num; i++)
     {
         JOBJ *jobj = fighter_data->bones[joints[i].bone].joint;
-        if (joints[i].is_quaternion)
+        if (joints[i].flags & 4)
+            jobj = *(JOBJ **)((int)&fighter_data->bones[joints[i].bone] + 4);
+        if (jobj == 0)
+            continue;
+        if (joints[i].flags & 2)
+        {
+            memcpy(&jobj->scale, joints[i].scale, sizeof(joints[i].scale));
+            continue;
+        }
+        if (joints[i].flags & 1)
             jobj->flags |= 1 << 17;
         else
             jobj->flags &= ~(1 << 17);
         memcpy(&jobj->rot, joints[i].rot, sizeof(joints[i].rot));
         memcpy(&jobj->trans, joints[i].trans, sizeof(joints[i].trans));
+        memcpy(&jobj->scale, joints[i].scale, sizeof(joints[i].scale));
     }
     JOBJ_SetMtxDirtySub(fighter->hsd_object);
     return;
@@ -429,6 +473,79 @@ static void (*Item_Attach)(GOBJ *item, GOBJ *fighter, int bone) = 0x8026AB54;
 static void (*JOBJ_FollowJoint)(JOBJ *jobj, JOBJ *to) = 0x8000C2F8;
 static void (*Turnip_SetFace)(GOBJ *item, int x1, float face) = 0x80273670;
 static void (*Item_Anim)(GOBJ *item) = 0x802694CC;
+// An item of several parts that hold on to each other (tethers, Sheik's chain, Ness's yo-yo): Melee's own maker builds them
+GOBJ *Fields_MakeLinked(int kind, int parts, GOBJ *owner)
+{
+    static GOBJ *(*Hookshot_Make)(GOBJ *owner, Vec3 *pos, float facing, int kind) = 0x802A2BA4;
+    static GOBJ *(*Grapple_Make)(GOBJ *owner, Vec3 *pos, float facing) = 0x802B7C18;
+    static GOBJ *(*Chain_Make)(GOBJ *owner, Vec3 *pos, float facing) = 0x802BB290;
+    static GOBJ *(*Yoyo_Make)(GOBJ *owner, float facing, Vec3 *pos, int action) = 0x802BE9D8;
+    static GOBJ *(*String_Make)(GOBJ *owner, Vec3 *pos, int action, float facing) = 0x802C27D4;
+    FighterData *owner_data = owner->userdata;
+    Vec3 pos = owner_data->phys.pos;
+    float facing = owner_data->facing_direction;
+    if ((kind == 62) || (kind == 63) || (kind == 96))
+    {
+        // (it is of as many parts as the action has that it is thrown in, and in no other the maker makes one: he may hang on it by
+        // now, pull somebody in, or have landed)
+        int state = owner_data->state;
+        if (kind == 96)
+            owner_data->state = ((parts > 38) && (parts < 56)) ? 357 : 212;
+        else
+            owner_data->state = (parts > ((kind == 62) ? 19 : 13)) ? 360 : 212;
+        // (Samus's is twice as long on the ground after four presses at the right time, which she counts)
+        u8 *presses = (int)owner_data + 0x2240;
+        int *in_air = (int)owner_data + 0xE0;
+        int was_presses = *presses, was_in_air = *in_air;
+        if (kind == 96)
+        {
+            *presses = (parts > 55) ? 4 : 0;
+            *in_air = (owner_data->state == 357);
+        }
+        GOBJ *item = (kind == 96) ? Grapple_Make(owner, &pos, facing) : Hookshot_Make(owner, &pos, facing, kind);
+        if (kind == 96)
+        {
+            *presses = was_presses;
+            *in_air = was_in_air;
+        }
+        owner_data->state = state;
+        return item;
+    }
+    if (kind == 97)
+        return Chain_Make(owner, &pos, facing);
+    if (kind == 102)
+        return Yoyo_Make(owner, facing, &pos, owner_data->state);
+    return String_Make(owner, &pos, owner_data->state, facing);
+}
+#define LINK_JOBJ 0x1D4 // ItemLink
+// The parts' own numbers, from the first one on
+void Fields_SetParts(u8 *file, FieldsItem *this, GOBJ *item)
+{
+    int at = (this->kind == 102) ? 8 : (this->kind == 113) ? 4 : 0;
+    u8 *part = *(u8 **)((int)item->userdata + 0xDD4 + at);
+    FieldsBytes *these = file + this->bytes.chains;
+    int first = 0;
+    // (a hookshot's or a grapple's numbers in its file, which its maker has just worked out for the action he is in now)
+    if (these[0].ply == 0xFF)
+        Fields_Put(file, &these[first++], *(u8 **)(*(int *)((int)item->userdata + 0xC4) + 4), item);
+    for (int i = first; (i < this->bytes.chain_num) && (part != 0); i++)
+    {
+        Fields_Put(file, &these[i], part, item);
+        JOBJ *jobj = *(JOBJ **)(part + LINK_JOBJ);
+        if ((these[i].pose != 0) && (jobj != 0))
+        {
+            // (its model: the one behind it hangs from where it is)
+            float *model = file + these[i].pose;
+            memcpy(&jobj->rot, model, sizeof(jobj->rot));
+            memcpy(&jobj->scale, model + 4, sizeof(jobj->scale));
+            memcpy(&jobj->trans, model + 7, sizeof(jobj->trans));
+            JOBJ_SetMtxDirtySub(jobj);
+        }
+        part = *(u8 **)(part + 4);
+    }
+    return;
+}
+
 void Fields_MakeItems(FieldsHead *fields)
 {
     for (GOBJ *this = (*stc_gobj_list)->item, *next; this != 0; this = next)
@@ -444,6 +561,14 @@ void Fields_MakeItems(FieldsHead *fields)
         GOBJ *owner = this->is_owned ? Fighter_GetSubcharGObj(this->bytes.ply, this->bytes.sub & 1) : 0;
         if (this->is_owned && (owner == 0))
             continue;
+        if (this->bytes.chain_num != 0)
+        {
+            GOBJ *linked = (owner == 0) ? 0 : Fields_MakeLinked(this->kind, this->bytes.chain_num, owner);
+            fields_items[i] = linked;
+            if (linked != 0)
+                ItemStateChange(linked, this->state, 2);
+            continue;
+        }
         SpawnItem spawn;
         memset(&spawn, 0, sizeof(spawn));
         spawn.parent_gobj = owner;
@@ -474,6 +599,12 @@ void Fields_MakeItems(FieldsHead *fields)
             owner_data->heldItem = item;
             Item_Attach(item, owner, this->bone);
         }
+        if (this->hold == 3)
+        {
+            // (the way Melee hangs it there, without the sound and what the item does besides when it is picked up)
+            static void (*Item_Hang)(GOBJ *item, GOBJ *fighter, int bone) = 0x802742F4;
+            Item_Hang(item, owner, this->bone);
+        }
         ItemStateChange(item, this->state, 2);
         if (this->hold == 2)
             JOBJ_FollowJoint(jobj, owner_data->bones[this->bone].joint);
@@ -502,10 +633,18 @@ void Fields_MakeItems(FieldsHead *fields)
         for (int j = 0; j < 4; j++)
             kept[j] = *(int *)((int)item_data + gamewatch_kept[j]);
         Fields_Put(fields, &this->bytes, item_data, item);
-        for (int j = 0; (this->kind >= 114) && (this->kind <= 124) && (j < 4); j++)
+        for (int j = 0; (this->kind >= 114) && (this->kind <= 124) && (this->kind != 123) && (j < 4); j++)
             *(int *)((int)item_data + gamewatch_kept[j]) = kept[j];
         *counted_kind = kind;
         *flags = (*flags & ~0x20000) | is_counted;
+        if (this->bytes.chain_num != 0)
+        {
+            Fields_SetParts(fields, this, item);
+            continue;
+        }
+        // (its animation goes at its own speed: a sword's swing, the flight of a Shy Guy that was hit)
+        static void (*JObj_SetRate)(JOBJ *jobj, float rate) = 0x8000BA0C;
+        JObj_SetRate(jobj, this->rate);
         memcpy(&jobj->rot, this->rot, sizeof(this->rot));
         memcpy(&jobj->scale, this->scale, sizeof(this->scale));
         jobj->trans = item_data->pos;
@@ -522,7 +661,13 @@ void Fields_MakeItems(FieldsHead *fields)
                 vars[2] = Illusion_MakeGhost(item);
         }
         if (this->kind == 99)
+        {
+            // (which begins its animation again)
+            float script = *(float *)((int)item_data + 0x528), frame = *(float *)((int)item_data + 0x5CC);
             Turnip_SetFace(item, 0, *(int *)((int)item_data + 0xDD8));
+            *(float *)((int)item_data + 0x528) = script;
+            *(float *)((int)item_data + 0x5CC) = frame;
+        }
     }
     return;
 }
@@ -589,24 +734,93 @@ void Fields_SetStage(FieldsHead *fields)
     return;
 }
 
+// Whose special Kirby has: his hat, and what comes with it, as Melee gives it when he swallows him. His own (4) is none
+void Kirby_SetCopy(GOBJ *kirby, int kind)
+{
+    static void (*Kirby_GiveCopy)(GOBJ *kirby, int kind, int is_heard) = 0x800F1BAC;
+    static void (*Kirby_LoseCopy)(GOBJ *kirby, int is_star) = 0x800F5D04;
+    FighterData *fighter_data = kirby->userdata;
+    if (fighter_data->kind != 4)
+        return;
+    int now = *(int *)((int)fighter_data + 0x2238);
+    if (now == kind)
+        return;
+    if (now != 4)
+        Kirby_LoseCopy(kirby, 0);
+    if (kind != 4)
+        Kirby_GiveCopy(kirby, kind, 0);
+    return;
+}
+
+// His animation has begun again on its way (Pikachu under his Thunder): his script goes by all of its frames, and the load played
+// it only to the frame the animation is on. From its start to where it is; true if there was something to play
+int Fighter_PlayScript(FighterData *fighter_data)
+{
+    static void (*Fighter_SkipScript)(GOBJ *fighter) = 0x80073354; // (as the load does: no sounds)
+    int action = *(int *)((int)fighter_data + 0x14);
+    if ((*(float *)((int)fighter_data + 0x898) == 0) || (action < 0) || (fighter_data->flags.is_thrown == 1))
+        return 0;
+    float *timer = (int)fighter_data + 0x3E4;
+    *timer = -timer[1];                                                                                       // its clock
+    *(u32 *)((int)fighter_data + 0x3EC) = *(u32 *)(*(u32 *)((int)fighter_data + 0x24) + (action * 0x18) + 0xC); // its start
+    *(int *)((int)fighter_data + 0x3F0) = 0;                                                                   // no loop yet
+    Fighter_SkipScript(fighter_data->fighter);
+    return 1;
+}
+
+// Parts of him with an animation of their own, five at most: a hand that holds something, a blaster's grip. The bones it moves
+// are left out of his action's, by a mark on each. Those the load has go, those of the state begin
+typedef struct FighterGrip
+{
+    int x0;
+    float length, frame, rate; // how long he mixes into it
+    s8 next, now;              // -1 none
+    s16 x12;
+} FighterGrip;
+void Fields_SetGrips(FieldsHead *fields, FieldsBytes *this, GOBJ *fighter)
+{
+    static void (*Grip_Begin)(GOBJ *fighter, int part, int anim, float length) = 0x80070B88;
+    static void (*Grip_End)(GOBJ *fighter, int part) = 0x80070CC4;
+    FighterGrip *grips = (int)fighter->userdata + 0x8B0;
+    for (int i = 0; i < 5; i++)
+        if (grips[i].now != -1)
+            Grip_End(fighter, i);
+    Fields_Put(fields, this, fighter->userdata, 0);
+    for (int i = 0; i < 5; i++)
+        if (grips[i].now != -1)
+            Grip_Begin(fighter, i, grips[i].now, 0);
+    return; // (its numbers come with the rest of his)
+}
+
 // That save state was loaded: the rest of the fighters, the items and the stage as the game had them
 static u8 *stc_game_camera = 0x80452C68; // Melee's Camera
+static int (*Match_GetKOs)(GOBJ *fighter) = 0x8016C75C;
 void Extra_SetFields(int state)
 {
     FieldsHead *fields = extra_fields[state];
     if (fields == 0)
         return;
-    if (fields->item_num != 0xFFFF)
-        Fields_MakeItems(fields);
     FieldsBytes *these = (u8 *)fields + sizeof(FieldsHead);
     for (int i = 0; i < fields->num; i++)
     {
-        FieldsBytes *this = &these[i];
-        if (this->sub == 5)
+        // (before the items: his copy's own come with it)
+        GOBJ *kirby = (these[i].sub == 7) ? Fighter_GetSubcharGObj(these[i].ply, 0) : 0;
+        if (kirby == 0)
             continue;
-        if (this->sub == 3)
+        int kind = 0;
+        Fields_Put(fields, &these[i], (u8 *)&kind, 0);
+        Kirby_SetCopy(kirby, kind);
+    }
+    if (fields->item_num != 0xFFFF)
+        Fields_MakeItems(fields);
+    for (int i = 0; i < fields->num; i++)
+    {
+        FieldsBytes *this = &these[i];
+        if ((this->sub == 5) || (this->sub == 7))
+            continue;
+        if ((this->sub == 3) || (this->sub == 6))
         {
-            Fields_Put(fields, this, stc_game_camera, 0);
+            Fields_Put(fields, this, (this->sub == 3) ? stc_game_camera : (u8 *)0x804D6480, 0); // (6: the next attack's number)
             continue;
         }
         if (this->sub == 4)
@@ -616,13 +830,35 @@ void Extra_SetFields(int state)
                 Fields_Put(fields, this, ((FighterData *)seen->userdata)->cameraBox, 0);
             continue;
         }
+        if (this->sub == 8)
+        {
+            // Sheik asleep behind Zelda: her needles
+            for (int j = 0; j < 2; j++)
+            {
+                GOBJ *asleep = Fighter_GetSubcharGObj(this->ply, j);
+                if ((asleep != 0) && (((FighterData *)asleep->userdata)->kind == 7))
+                    Fields_Put(fields, this, asleep->userdata, 0);
+            }
+            continue;
+        }
         GOBJ *fighter = Fighter_GetSubcharGObj(this->ply, this->sub & 1);
-        if ((fighter != 0) && (this->pose != 0))
-            Fields_SetPose(fighter, (u8 *)fields + this->pose);
         if (fighter == 0)
             continue;
+        if (this->sub < 2)
+            Fields_SetGrips(fields, this, fighter);
+        if (this->pose != 0)
+            Fields_SetPose(fighter, (u8 *)fields + this->pose);
         Fields_SetChains(fields, this, fighter);
         Fields_Put(fields, this, (this->sub == 2) ? Fighter_GetStaleMoveTable(this->ply) : fighter->userdata, 0);
+        if ((this->sub < 2) && Fighter_PlayScript(fighter->userdata))
+            Fields_Put(fields, this, fighter->userdata, 0); // (what the script did on its way)
+        // (his model goes at the speed his numbers say: Nana in the middle of a run's turn stands still in it)
+        static void (*Fighter_SetAnimRate)(GOBJ *fighter, float rate) = 0x8006F0FC;
+        if ((this->sub < 2) && (this->pose != 0) && (((FieldsPose *)((u8 *)fields + this->pose))->second == -2))
+            Fighter_SetAnimRate(fighter, *(float *)((int)fighter->userdata + 0x89C));
+        // Nana taunts when her player's KOs are not as many as she remembers: here they are this match's, not her game's
+        if (this->sub == 1)
+            *(int *)((int)fighter->userdata + 0x1B14) = Match_GetKOs(fighter);
     }
     Fields_SetStage(fields);
     if (fields->attacks != 0)
@@ -726,6 +962,8 @@ void Extra_Move(ExtraTrack *track, int frame)
     while ((extra_move < track->move_num) && (moves[extra_move].frame <= frame))
     {
         ExtraMove *move = &moves[extra_move++];
+        if (move->side > 1)
+            continue;
         extra_hidden[move->side] = move->hidden;
         extra_height[move->side] = move->height;
         extra_step[move->side] = move->step;
@@ -989,17 +1227,40 @@ void Extra_SetPorts()
 }
 
 // The first proc of a frame, right after the timer's
-// The fighters of a recording with Slippi's rule for damage off the screen (Offscreen Damage.asm reads it)
+// The fighters of a recording with Slippi's own rules (Offscreen Damage.asm, Whispy Side.asm and Screen Fall *.asm read it): 0x58, and which
+// Who has fewer stocks on that frame of the recording; after its end, as it was then
+int Extra_GetBehind(ExtraTrack *track, int frame)
+{
+    ExtraMove *moves = extra + track->moves;
+    int behind = track->behind;
+    for (int i = 0; (i < track->move_num) && (moves[i].frame <= frame); i++)
+        if (moves[i].side > 1)
+            behind = moves[i].side - 1;
+    return behind;
+}
+
+#define UCF84_ON 0x2430    // UCF84_On (Header.s)
+#define TM_STANDING 0x2431 // TM_Standing
 void Extra_Mark()
 {
-    int is_on = (extra != 0) && (rec_state->is_exist != 0) && (Extra_GetTrack()->parts & EXTRA_OFFSCREEN);
+    int mark_rec = (extra != 0) && (rec_state->is_exist != 0);
+    int parts = mark_rec ? Extra_GetTrack()->parts : 0;
+    int behind = mark_rec ? Extra_GetBehind(Extra_GetTrack(), extra_frame + 1) : 0;
+    int mark = ((parts & EXTRA_OFFSCREEN) ? 1 : 0) | ((parts & EXTRA_WHISPY) ? 2 : 0) | ((parts & EXTRA_SCREENFALL) ? 4 : 0);
     for (int i = 0; i < 2; i++)
     {
+        // (the controller fix a recording is played with is its own game's; the player's hands have what they always have)
+        int is_played = (mark_rec == 0) ? 0 : (i == 0) ? ((LabOptions_Record[OPTREC_HMNMODE].option_val == 2) || Extra_IsLead(extra_frame)) : (LabOptions_Record[OPTREC_CPUMODE].option_val == RECMODE_PLAY);
         for (int j = 0; j < 2; j++)
         {
             GOBJ *fighter = Fighter_GetSubcharGObj(i, j);
             if (fighter != 0)
-                *(u8 *)((int)fighter->userdata + 0x23F3) = is_on ? 0x5B : 0; // MEX_align (Header.s)
+                *(u8 *)((int)fighter->userdata + UCF84_ON) = is_played ? ((parts & EXTRA_UCF84) ? 1 : 2) : 0;
+            // (his place by stocks, for how long a grab holds him: Standing.asm)
+            if (fighter != 0)
+                *(u8 *)((int)fighter->userdata + TM_STANDING) = (behind == 0) ? 0 : (behind == (2 + i)) ? 2 : 1;
+            if (fighter != 0)
+                *(u8 *)((int)fighter->userdata + 0x23F3) = (mark != 0) ? (0x58 | mark) : 0; // MEX_align (Header.s)
         }
     }
     return;
@@ -1011,6 +1272,11 @@ void Extra_Think(GOBJ *gobj)
     Extra_Mark();
     if ((extra == 0) || (rec_state->is_exist == 0))
         return;
+
+    // (a load makes him the computer's again until the event thinks: it would think for him this frame, and draw random
+    // numbers before the first ones of the recording)
+    if (LabOptions_Record[OPTREC_CPUMODE].option_val != 0)
+        Fighter_SetSlotType(1, 0);
 
     int frame = event_vars->game_timer - rec_state->frame;
     if (frame < 1)

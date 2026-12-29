@@ -55,6 +55,15 @@ backup
   lbz r4, 0x670(REG_PlayerData)
   cmpwi r4, 3
   ble- EnterSpotdodge
+#UCF 0.84: only on a platform
+  ucf84_else CHECK_LOW, r4, REG_PlayerData
+  lwz r4, 0x83C(REG_PlayerData)
+  cmpwi r4, -1
+  beq EnterSpotdodge
+  lwz r4, 0x840(REG_PlayerData)
+  rlwinm. r4, r4, 0, 23, 23
+  beq EnterSpotdodge
+CHECK_LOW:
 #Check if stick Y is below -0.8
   lfs f0,OFST_Unk4(REG_Floats)
   lfs f1, 0x624(REG_PlayerData)

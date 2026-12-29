@@ -1291,6 +1291,42 @@ static EventVars stc_event_vars = {
     .Drill_Try = Routine_Try,
 };
 static Savestate *stc_savestate;
+// (the items beside a state: Items_Save)
+#define ITEM_SIZE 0xFCC
+#define ITEM_JOINTS 40
+typedef struct ItemKept
+{
+    struct ItemKept *next;
+    GOBJ *gobj;       // what it was: a pointer to it is one to the item made again
+    ItemData *data;   //
+    JOBJ *joints[ITEM_JOINTS];
+    Vec4 rot;
+    Vec3 scale;
+    float frame, rate;
+    JOBJ *follows; // the fighter's joint it is on
+    GOBJ *made;
+    u8 bytes[ITEM_SIZE];
+} ItemKept;
+// What a Savestate leaves out of a fighter, by place: how far the animation has moved him, timers, what his hurtboxes are,
+// who threw him (gone, the thrower was hit by the one he had thrown). Then Nana's own mind, all of it
+static u16 fighter_left[][2] = {{0x30, 0x34}, {0x594, 0x598}, {0x68C, 0x6F0}, {0x898, 0x89C}, {0x8A0, 0x8A4}, {0x8B0, 0x914},
+                                {0x1198, 0x1614}, {0x1828, 0x182C}, {0x1960, 0x1968}, {0x196C, 0x1974}, {0x2004, 0x203C},
+                                {0x2064, 0x20A0}, {0x2100, 0x2114}, {0x213C, 0x2184}, {0x2188, 0x2190}, {0x1A88, 0x2004}};
+#define FIGHTER_LEFT 0xBBC // bytes of all of them
+typedef struct FighterKept
+{
+    GOBJ *gobj;
+    u8 bytes[FIGHTER_LEFT];
+} FighterKept;
+typedef struct ItemsKept
+{
+    Savestate *of;
+    ItemKept *first;
+    FighterKept *fighters[4];
+    u32 numbers[4];
+} ItemsKept;
+static u32 *stc_item_numbers = 0x804D6D08; // what the next item gets: its own number, its burst's, its attack's
+static ItemsKept items_kept[4];
 static EventDesc *static_eventInfo;
 static MenuData *static_menuData;
 static int show_console = 1;
@@ -1517,6 +1553,7 @@ void EventLoad()
 
     // init savestate struct
     stc_savestate = calloc(sizeof(Savestate));
+    memset(items_kept, 0, sizeof(items_kept)); // (of the match before: its memory is gone)
     eventDataBackup = calloc(EVENT_DATASIZE);
     stc_savestate->is_exist = 0;
     stc_event_vars.savestate = stc_savestate;
@@ -1703,6 +1740,220 @@ void OnStartMelee()
 /// Miscellaneous Functions ///
 ///////////////////////////////
 
+// The fighters' items that were out when a state was saved in this match: a load made none of them again, and what they
+// would have hit went on another way (Fox's lasers behind an up throw). Kept beside the state, by its place in memory:
+// a file has none of it
+// what of an item is the one's in memory: links, bones, looks, the camera's box, how it is counted
+static u16 item_own[][2] = {{0x0, 0x10}, {0xD4, 0x374}, {0x3B0, 0x3B4}, {0x47C, 0x4A8}, {0x514, 0x518}, {0x520, 0x524}, {0x548, 0x5CC}, {0xB54, 0xBCC}};
+static void (*JObj_SetRate)(JOBJ *jobj, float rate) = 0x8000BA0C;
+static float (*JObj_GetFrame)(JOBJ *jobj) = 0x8000BDB4;
+static float (*JObj_GetRate)(JOBJ *jobj) = 0x8000BD28;
+static void (*JOBJ_FollowJoint)(JOBJ *jobj, JOBJ *to) = 0x8000C2F8;
+
+// the joints of an item's model, in the game's order
+void Items_GetJoints(JOBJ *root, JOBJ **joints)
+{
+    memset(joints, 0, sizeof(JOBJ *) * ITEM_JOINTS);
+    JOBJ *this = root;
+    for (int i = 0; (this != 0) && (i < ITEM_JOINTS); i++)
+    {
+        joints[i] = this;
+        if (this->child != 0)
+        {
+            this = this->child;
+            continue;
+        }
+        while ((this != 0) && (this != root) && (this->sibling == 0))
+            this = this->parent;
+        this = ((this == 0) || (this == root)) ? 0 : this->sibling;
+    }
+    return;
+}
+void Items_Forget(ItemsKept *kept)
+{
+    for (ItemKept *this = kept->first, *next; this != 0; this = next)
+    {
+        next = this->next;
+        HSD_Free(this);
+    }
+    for (int i = 0; i < 4; i++)
+    {
+        if (kept->fighters[i] != 0)
+            HSD_Free(kept->fighters[i]);
+        kept->fighters[i] = 0;
+    }
+    kept->first = 0;
+    kept->of = 0;
+    return;
+}
+// those bytes of a fighter from (is_load 0) or into him
+void Fighter_CopyLeft(FighterKept *kept, FighterData *fighter_data, int is_load)
+{
+    int num = sizeof(fighter_left) / sizeof(fighter_left[0]);
+    if (fighter_data->flags.ms != 1)
+        num--;
+    u8 *at = kept->bytes;
+    for (int i = 0; i < num; i++)
+    {
+        int size = fighter_left[i][1] - fighter_left[i][0];
+        u8 *his = (u8 *)fighter_data + fighter_left[i][0];
+        memcpy(is_load ? his : at, is_load ? at : his, size);
+        at += size;
+    }
+    return;
+}
+void Items_Save(Savestate *savestate)
+{
+    ItemsKept *kept = 0;
+    for (int i = 0; i < 4; i++)
+    {
+        if (items_kept[i].of == savestate)
+            Items_Forget(&items_kept[i]);
+        if ((kept == 0) && (items_kept[i].of == 0))
+            kept = &items_kept[i];
+    }
+    if (kept == 0)
+        return;
+    kept->of = savestate;
+    memcpy(kept->numbers, stc_item_numbers, sizeof(kept->numbers));
+    int fighter_num = 0;
+    for (GOBJ *fighter = (*stc_gobj_list)->fighter; (fighter != 0) && (fighter_num < 4); fighter = fighter->next)
+    {
+        FighterKept *this = HSD_MemAlloc(sizeof(FighterKept));
+        if (this == 0)
+            break;
+        this->gobj = fighter;
+        Fighter_CopyLeft(this, fighter->userdata, 0);
+        kept->fighters[fighter_num++] = this;
+    }
+    ItemKept **last = &kept->first;
+    int num = 0;
+    for (GOBJ *item = (*stc_gobj_list)->item; (item != 0) && (num < 12); item = item->next)
+    {
+        ItemData *item_data = item->userdata;
+        GOBJ *owner = (GOBJ *)item_data->fighter;
+        int kind = item_data->itemID;
+        // (those of several parts are not made again: hookshots, PK Thunder, a grapple, a chain, a yo-yo, the string)
+        if ((owner == 0) || (owner->entity_class != 4) || (kind == 62) || (kind == 63) || ((kind >= 69) && (kind <= 73)) ||
+            (kind == 96) || (kind == 97) || (kind == 102) || (kind == 113))
+            continue;
+        ItemKept *this = HSD_MemAlloc(sizeof(ItemKept));
+        if (this == 0)
+            break;
+        JOBJ *jobj = item->hsd_object;
+        this->next = 0;
+        this->gobj = item;
+        this->data = item_data;
+        Items_GetJoints(jobj, this->joints);
+        this->rot = jobj->rot;
+        this->scale = jobj->scale;
+        this->frame = JObj_GetFrame(jobj);
+        this->rate = JObj_GetRate(jobj);
+        this->follows = 0;
+        for (int *link = *(int **)((int)jobj + 0x80); link != 0; link = (int *)link[0])
+            if ((link[1] & 0x70000000) == 0x10000000)
+                this->follows = (JOBJ *)link[2];
+        memcpy(this->bytes, item_data, ITEM_SIZE);
+        *last = this;
+        last = &this->next;
+        num++;
+    }
+    return;
+}
+// a word of memory that pointed at one of them, or at a joint of `at`: at the new one. now: the word there now, kept where
+// the old one points at something made for the match that is neither a fighter nor one of these: it may be gone
+#define HEAP_START 0x804F0000 // (behind the game's own code and data)
+u32 Items_Now(ItemKept *first, u32 word, u32 now, ItemKept *at, JOBJ **joints)
+{
+    if ((word < HEAP_START) || (word >= 0x81800000))
+        return word;
+    for (ItemKept *this = first; this != 0; this = this->next)
+    {
+        if (word == (u32)this->gobj)
+            return (u32)this->made;
+        if (word == (u32)this->data)
+            return (this->made == 0) ? 0 : (u32)this->made->userdata;
+    }
+    for (int i = 0; (at != 0) && (i < ITEM_JOINTS); i++)
+        if ((at->joints[i] != 0) && (word == (u32)at->joints[i]))
+            return (u32)joints[i];
+    for (GOBJ *fighter = (*stc_gobj_list)->fighter; fighter != 0; fighter = fighter->next)
+        if ((word == (u32)fighter) || (word == (u32)fighter->userdata))
+            return word;
+    return now;
+}
+void Items_Load(Savestate *savestate)
+{
+    ItemsKept *kept = 0;
+    for (int i = 0; i < 4; i++)
+        if (items_kept[i].of == savestate)
+            kept = &items_kept[i];
+    if (kept == 0)
+        return;
+    for (int i = 0; i < 4; i++)
+        if (kept->fighters[i] != 0)
+            Fighter_CopyLeft(kept->fighters[i], kept->fighters[i]->gobj->userdata, 1);
+    for (ItemKept *this = kept->first; this != 0; this = this->next)
+    {
+        ItemData *was = this->bytes;
+        SpawnItem spawn;
+        memset(&spawn, 0, sizeof(spawn));
+        spawn.parent_gobj = was->fighter;
+        spawn.parent_gobj2 = was->fighter;
+        spawn.it_kind = was->itemID;
+        spawn.hold_kind = *(int *)(this->bytes + 0x18);
+        spawn.facing_direction = 1;
+        spawn.unk7 = 0x80;
+        this->made = Item_CreateItem1(&spawn);
+        if (this->made != 0)
+            ItemStateChange(this->made, was->stateID, 2);
+    }
+    for (ItemKept *this = kept->first; this != 0; this = this->next)
+    {
+        if (this->made == 0)
+            continue;
+        ItemData *item_data = this->made->userdata;
+        JOBJ *jobj = this->made->hsd_object;
+        JOBJ *joints[ITEM_JOINTS];
+        Items_GetJoints(jobj, joints);
+        u32 *flags = (int)item_data + 0xDC8;
+        u32 is_counted = *flags & 0x20000;
+        if (this->follows != 0)
+            JOBJ_FollowJoint(jobj, this->follows);
+        JOBJ_ReqAnimAll(jobj, this->frame);
+        JOBJ_AnimAll(jobj);
+        for (int i = 0, own = 0; i < ITEM_SIZE; i += 4)
+        {
+            while ((own < (sizeof(item_own) / sizeof(item_own[0]))) && (i >= item_own[own][1]))
+                own++;
+            if ((own < (sizeof(item_own) / sizeof(item_own[0]))) && (i >= item_own[own][0]))
+                continue;
+            u32 *to = (int)item_data + i;
+            *to = Items_Now(kept->first, *(u32 *)(this->bytes + i), *to, this, joints);
+        }
+        *flags = (*flags & ~0x20000) | is_counted;
+        JObj_SetRate(jobj, this->rate);
+        jobj->rot = this->rot;
+        jobj->scale = this->scale;
+        jobj->trans = item_data->pos;
+        JOBJ_SetMtxDirtySub(jobj);
+    }
+    // (the numbers of the next items: a burst of flames has one, and must not get one that is in the air)
+    memcpy(stc_item_numbers, kept->numbers, sizeof(kept->numbers));
+    // the fighters' own variables point at them too
+    for (GOBJ *fighter = (*stc_gobj_list)->fighter; fighter != 0; fighter = fighter->next)
+    {
+        FighterData *fighter_data = fighter->userdata;
+        u32 *vars[2] = {&fighter_data->fighter_var, &fighter_data->state_var};
+        int sizes[2] = {sizeof(fighter_data->fighter_var), sizeof(fighter_data->state_var)};
+        for (int i = 0; i < 2; i++)
+            for (int j = 0; j < (sizes[i] / 4); j++)
+                vars[i][j] = Items_Now(kept->first, vars[i][j], vars[i][j], 0, 0);
+    }
+    // (loaded once more, a pointer in the state is still to what they were then)
+    return;
+}
+
 int Savestate_Save(Savestate *savestate)
 {
     typedef struct BackupQueue
@@ -1746,6 +1997,7 @@ int Savestate_Save(Savestate *savestate)
     {
 
         savestate->is_exist = 1;
+        Items_Save(savestate);
 
         // save frame
         savestate->frame = stc_event_vars.game_timer;
@@ -2159,6 +2411,8 @@ int Savestate_Load(Savestate *savestate)
 
                     // zero pointer to cached animations to force anim load (fixes fall crash)
                     fighter_data->anim_curr_ARAM = 0;
+                    // (and what was read from it: an action without one, Yoshi hit in his shield, played what was left there)
+                    fighter_data->anim_curr_flags_ptr = 0;
                     fighter_data->anim_persist_ARAM = 0;
 
                     // enter backed up state
@@ -2390,6 +2644,9 @@ int Savestate_Load(Savestate *savestate)
             }
         }
     }
+
+    if (isLoaded == 1)
+        Items_Load(savestate);
 
     // Restore event data and Play SFX
     if (isLoaded == 0)

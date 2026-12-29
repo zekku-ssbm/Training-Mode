@@ -55,6 +55,14 @@ CHECK_SMASH_TURN_INPUT_CONDITIONS:
 	lfs f2,0x3C(r4)				#PlCo constant 0.8
 	fcmpo cr0,f1,f2				# Load control stick x-inputs and compare to 0.8
 	blt Injection_Exit
+#UCF 0.84: and it is toward where he faces now
+	ucf84_else CHECK_HELD, r3, REG_PlayerData
+	lfs f1,0x620(REG_PlayerData)
+	lfs f0,0x2C(REG_PlayerData)
+	fmuls f1,f1,f0
+	fcmpo cr0,f1,f2
+	blt Injection_Exit
+CHECK_HELD:
 #Check that cardinal direction not held 2+ frames
 	lbz r3,0x0670(REG_PlayerData)
 	cmpwi r3,2
