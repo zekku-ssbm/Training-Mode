@@ -457,6 +457,16 @@ void Fields_MakeItems(FieldsHead *fields)
             continue;
         fields_items[i] = item;
         ItemData *item_data = item->userdata;
+        if ((this->kind >= 114) && (this->kind <= 124))
+        {
+            // Mr. Game & Watch's are drawn in his colors, by a list of their bones
+            static void (*GameWatch_SetItem)(GOBJ *item, GOBJ *fighter, void *attr) = 0x8027CE64;
+            void *attr = **(void ***)(*(int *)((int)item_data + 0xC4) + 4);
+            if (owner != 0)
+                GameWatch_SetItem(item, owner, attr);
+            else
+                *(void **)((int)item_data + 0xDD4) = attr;
+        }
         JOBJ *jobj = item->hsd_object;
         FighterData *owner_data = (owner == 0) ? 0 : owner->userdata;
         if (this->hold == 1)
@@ -487,7 +497,13 @@ void Fields_MakeItems(FieldsHead *fields)
         u32 *flags = (int)item_data + 0xDC8;
         int kind = *counted_kind;
         u32 is_counted = *flags & 0x20000;
+        static u16 gamewatch_kept[] = {0x5C8, 0xBC4, 0xBC8, 0xDD4};
+        int kept[4];
+        for (int j = 0; j < 4; j++)
+            kept[j] = *(int *)((int)item_data + gamewatch_kept[j]);
         Fields_Put(fields, &this->bytes, item_data, item);
+        for (int j = 0; (this->kind >= 114) && (this->kind <= 124) && (j < 4); j++)
+            *(int *)((int)item_data + gamewatch_kept[j]) = kept[j];
         *counted_kind = kind;
         *flags = (*flags & ~0x20000) | is_counted;
         memcpy(&jobj->rot, this->rot, sizeof(this->rot));
