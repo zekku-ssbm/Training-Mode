@@ -16,9 +16,9 @@ It starts from the original's commit `fa0b9ef` (v3.0-alpha.7.2). The original's 
 - **Every try is kept** in a file on the memory card, if a program put one there.
 - **Attack on Shield counts.** A try is a hit on their shield, right when their answer does not hit or grab you. A Routine can set the answer.
 - **Powershield Training scores.** Its counter waited for a flag that nothing set.
-- **Recordings follow the replay they were made from.** Speeds are restored after the action, light trigger presses play as light, a held shield keeps its bone, and a file can carry the random seed, raw stick values, platforms and items.
+- **Recordings follow the replay they were made from.** Speeds are restored after the action, light trigger presses play as light, a held shield keeps its bone, and a file can carry what a save state leaves out: the random seed, raw stick values, platforms, items and the rest of both fighters.
 - **Fixes in the original's events.** The Lab's opponent answers hits that don't knock down, light hits and a grab it broke out of. States and recordings saved in a throw, in a shield or with Ice Climbers load as they were. A full column of readouts and leaving a drill no longer stop the game.
-- **Controller fix.** UCF's dash back and tumble read the controller's raw stick, as Slippi's does, and a stick pushed all the way along an axis reads 1.0.
+- **Controller fix.** UCF's dash back and tumble read the controller's raw stick, as Slippi's does, and a stick or C-stick pushed all the way along an axis reads 1.0.
 - **A program can follow along.** The step, its state and its time are readable in RAM, and a program can ask for another step.
 - **Build scripts** in `zekku/`, for a current devkitPPC.
 
