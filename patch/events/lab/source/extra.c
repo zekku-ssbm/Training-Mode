@@ -178,7 +178,8 @@ typedef struct FieldsPtr
 {
     u16 at;
     u8 kind;  // 0 value itself; 1 a fighter's GOBJ, 2 its FighterData, by index: ply, 16 for Nana; 3 the bone index; 4 in the
-              // FighterData itself, value bytes from its start; 5 an item's GOBJ, 6 its ItemData, by index
+              // FighterData itself, value bytes from its start; 5 an item's GOBJ, 6 its ItemData, by index; 7 a bone of another;
+              // 8 which player; 9 a word of a script of colors
     u8 index;
     u32 value;
 } FieldsPtr;
@@ -361,6 +362,13 @@ void Fields_Put(u8 *file, FieldsBytes *these, u8 *to, GOBJ *item)
             // (somebody else's bone, value which: what holds him)
             GOBJ *other = Fighter_GetSubcharGObj(ptr->index & 0xF, ptr->index >> 4);
             value = (other == 0) ? 0 : ((FighterData *)other->userdata)->bones[value].joint;
+        }
+        else if (ptr->kind == 9)
+        {
+            // (a word of a script of colors, value which script and which word of it: of the fighters', their second table's,
+            // the items' or Battlefield's fades)
+            static u32 *const tables[] = {0x804D653C, 0x804D6538, 0x804D6D04, 0x804D6ACC};
+            value = *(u32 *)(*tables[ptr->index] + ((value >> 16) * ((ptr->index == 3) ? 4 : 8))) + ((value & 0xFFFF) * 4);
         }
         else if ((ptr->kind == 5) || (ptr->kind == 6))
         {
@@ -674,6 +682,119 @@ void Fields_MakeItems(FieldsHead *fields)
 
 // The stage's own objects (Whispy, what sends the Shy Guys): Melee's code goes on from there
 static void (*Stage_SetAnim)(GOBJ *gobj, int id, int anim) = 0x801C8138;
+
+// Battlefield's background: 3 is what changes it (it waits, it fades out, the new one fades in), 1, 2 and 4 are the backgrounds
+#define BATTLE_CHANGES 3
+void Fields_SetBattlefield(FieldsHead *fields)
+{
+    static GOBJ *(*Battle_Make)(int id) = 0x80219D84;
+    static void (*Stage_DestroyGObj)(GOBJ *gobj) = 0x801C4A08;
+    static void (*Stage_StartFade)(GOBJ *gobj, void *script, int is_looped) = 0x801C9604;
+    void **scripts = *(void ***)0x804D6ACC; // [0] in, [1] out
+    FieldsStage *these = (u8 *)fields + fields->stage;
+    int seen = 0, state = 0;
+    for (int i = 0; i < fields->stage_num; i++)
+        seen |= 1 << these[i].id;
+    for (int id = 1; id < 5; id++)
+    {
+        GOBJ *gobj = Stage_GetMapGObj(id);
+        if ((id == BATTLE_CHANGES) || ((gobj != 0) == ((seen >> id) & 1)))
+            continue;
+        if (gobj != 0)
+            Stage_DestroyGObj(gobj);
+        else
+            Battle_Make(id);
+    }
+    for (int i = 0; i < fields->stage_num; i++)
+    {
+        FieldsStage *this = &these[i];
+        GOBJ *gobj = Stage_GetMapGObj(this->id);
+        if (gobj == 0)
+            continue;
+        JOBJ *jobj = gobj->hsd_object;
+        u8 *data = gobj->userdata;
+        if (this->id == BATTLE_CHANGES)
+        {
+            Fields_Put(fields, &this->bytes, data, 0);
+            state = *(int *)(data + 0xC4);
+            if (state == 1)
+                Stage_SetAnim(gobj, this->id, 0);
+            if (state == 0)
+                JOBJ_SetFlagsAll(jobj, JOBJ_HIDDEN);
+            else
+                JOBJ_ClearFlagsAll(jobj, JOBJ_HIDDEN);
+        }
+        else if (this->anim >= 0)
+        {
+            // (one that fades, 0 in and 1 out: how far it is comes after)
+            Stage_StartFade(gobj, scripts[this->anim], 0);
+            Fields_Put(fields, &this->bytes, data, 0);
+        }
+        JOBJ_ReqAnimAll(jobj, this->frame);
+        JOBJ_AnimAll(jobj);
+    }
+    return;
+}
+
+// Pokemon Stadium's screen: what it shows, how long yet, and whom
+#define STADIUM_SCREEN 1
+void Fields_SetScreen(FieldsHead *fields, FieldsStage *this)
+{
+    static void (*Stadium_Show)(GOBJ *gobj, int what, int frames) = 0x801D2528;
+    GOBJ *gobj = Stage_GetMapGObj(STADIUM_SCREEN);
+    if (gobj == 0)
+        return;
+    Stadium_Show(gobj, this->anim, 1);
+    Fields_Put(fields, &this->bytes, gobj->userdata, 0);
+    return;
+}
+
+// A platform of Fountain's, `frame` which: where it is, where it goes, and how long it waits
+void Fields_SetPlatform(FieldsHead *fields, FieldsStage *this)
+{
+    for (GOBJ *gobj = (*stc_gobj_list)->cobj; gobj != 0; gobj = gobj->next)
+    {
+        map_gobjData *map_data = gobj->userdata;
+        if ((map_data == 0) || (map_data->map_gobjID != IZUMI_PLAT))
+            continue;
+        IzumiPlat *plat = &map_data->xc4;
+        if (plat->joint != (int)this->frame)
+            continue;
+        JOBJ *jobj = gobj->hsd_object;
+        IzumiPlat now = *plat;
+        Fields_Put(fields, &this->bytes, map_data, 0);
+        IzumiPlat then = *plat;
+        *plat = now;
+        // (Melee's own think moves the model and the ground: twice, so the ground did not move to get there)
+        for (int i = 0; i < 2; i++)
+        {
+            if (then.state == 4)
+            {
+                if (plat->state != 4)
+                    plat->state = 3;
+                plat->timer = 1000;
+            }
+            else
+            {
+                if (plat->state == 4)
+                {
+                    JOBJ_ClearFlagsAll(jobj, JOBJ_HIDDEN);
+                    Stage_PlayAnim(gobj, 0, 7, 0, 0, 1);
+                }
+                plat->state = 2;
+                plat->height = then.height;
+                plat->target = then.height;
+            }
+            Izumi_PlatThink(gobj);
+        }
+        plat->state = then.state;
+        plat->timer = then.timer;
+        plat->height = then.height;
+        plat->target = then.target;
+    }
+    return;
+}
+
 // The Lab has them stopped (Hazards_Disable): they go again for a recording that has them, as long as it is the one loaded
 void Fields_RunGObj(int id, void *think, int is_on)
 {
@@ -714,9 +835,25 @@ void Fields_SetStage(FieldsHead *fields)
     if (fields->stage_num != 0)
         Fields_RunStage(1);
     FieldsStage *these = (u8 *)fields + fields->stage;
+    int stage = Stage_ExternalToInternal(Stage_GetExternalID());
+    if (stage == GR_BATTLE)
+    {
+        Fields_SetBattlefield(fields);
+        return;
+    }
     for (int i = 0; i < fields->stage_num; i++)
     {
         FieldsStage *this = &these[i];
+        if (stage == GR_IZUMI)
+        {
+            Fields_SetPlatform(fields, this);
+            continue;
+        }
+        if (stage == GR_PSTAD)
+        {
+            Fields_SetScreen(fields, this);
+            continue;
+        }
         GOBJ *gobj = Stage_GetMapGObj(this->id);
         if (gobj == 0)
             continue;
@@ -732,6 +869,14 @@ void Fields_SetStage(FieldsHead *fields)
         Fields_Put(fields, &this->bytes, gobj->userdata, 0);
     }
     return;
+}
+
+// Fountain: its platforms go by Melee's own clock from here on, the recording need not move them
+int Fields_HasPlatforms(FieldsHead *fields)
+{
+    if ((fields == 0) || (fields->stage_num == 0))
+        return 0;
+    return Stage_ExternalToInternal(Stage_GetExternalID()) == GR_IZUMI;
 }
 
 // Whose special Kirby has: his hat, and what comes with it, as Melee gives it when he swallows him. His own (4) is none
@@ -1196,7 +1341,7 @@ void Extra_Reset()
     ExtraTrack *track = Extra_GetTrack();
     if (track->parts & EXTRA_RANDALL)
         Extra_SetRandall(((ExtraHead *)extra)->frame);
-    if (track->parts & EXTRA_FOUNTAIN)
+    if ((track->parts & EXTRA_FOUNTAIN) && (Fields_HasPlatforms(extra_fields[0]) == 0))
     {
         extra_move = 0;
         for (int i = 0; i < 2; i++)
@@ -1241,6 +1386,7 @@ int Extra_GetBehind(ExtraTrack *track, int frame)
 
 #define UCF84_ON 0x2430    // UCF84_On (Header.s)
 #define TM_STANDING 0x2431 // TM_Standing
+#define TM_SCREEN 0x2432   // TM_Screen
 void Extra_Mark()
 {
     int mark_rec = (extra != 0) && (rec_state->is_exist != 0);
@@ -1259,6 +1405,8 @@ void Extra_Mark()
             // (his place by stocks, for how long a grab holds him: Standing.asm)
             if (fighter != 0)
                 *(u8 *)((int)fighter->userdata + TM_STANDING) = (behind == 0) ? 0 : (behind == (2 + i)) ? 2 : 1;
+            if (fighter != 0)
+                *(u8 *)((int)fighter->userdata + TM_SCREEN) = mark_rec && (extra_fields[0] != 0);
             if (fighter != 0)
                 *(u8 *)((int)fighter->userdata + 0x23F3) = (mark != 0) ? (0x58 | mark) : 0; // MEX_align (Header.s)
         }
@@ -1284,7 +1432,7 @@ void Extra_Think(GOBJ *gobj)
     if (frame <= extra_frame)
         Extra_Reset();
     ExtraTrack *track = Extra_GetTrack();
-    if (track->parts & EXTRA_FOUNTAIN)
+    if ((track->parts & EXTRA_FOUNTAIN) && (Fields_HasPlatforms(extra_fields[0]) == 0))
     {
         while (extra_frame < frame)
             Extra_Move(track, ++extra_frame);

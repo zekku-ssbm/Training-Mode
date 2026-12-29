@@ -416,6 +416,7 @@
 .set UCF84_Drop,UCF84_Y + 0x3                 #1 byte: frames of a shield drop's stick
 .set UCF84_On,UCF84_Y + 0x4                   #1 byte: 1 they are on for him, 2 off, whatever the switch says (Extra_Mark)
 .set TM_Standing,UCF84_Y + 0x5                #1 byte: his place by stocks in a recording's game, 1 not behind, 2 behind, 0 as Practice has it
+.set TM_Screen,UCF84_Y + 0x6                  #1 byte: a recording with its game's state is played (Stadium Screen.asm)
 #The switch: 1 gives them to everybody. 0: only a fighter a recording plays has them, where its game had
 .set UCF84_ALWAYS,0
 # on to `label` where they are not on for the fighter in `player`
