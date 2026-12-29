@@ -32,7 +32,7 @@ typedef struct ExtraTrack
 typedef struct ExtraMove
 {
     u16 frame; // from the save state's, 0
-    u8 side;   // 0 left
+    u8 side;   // 0 left, 1 right. 2 to 4 is no platform: from here on ExtraTrack.behind is 1 to 3
     u8 hidden;
     float height;
     float step; // a frame, from the next one on
@@ -908,6 +908,8 @@ void Extra_Move(ExtraTrack *track, int frame)
     while ((extra_move < track->move_num) && (moves[extra_move].frame <= frame))
     {
         ExtraMove *move = &moves[extra_move++];
+        if (move->side > 1)
+            continue;
         extra_hidden[move->side] = move->hidden;
         extra_height[move->side] = move->height;
         extra_step[move->side] = move->step;
@@ -1172,13 +1174,24 @@ void Extra_SetPorts()
 
 // The first proc of a frame, right after the timer's
 // The fighters of a recording with Slippi's own rules (Offscreen Damage.asm, Whispy Side.asm and Screen Fall *.asm read it): 0x58, and which
+// Who has fewer stocks on that frame of the recording; after its end, as it was then
+int Extra_GetBehind(ExtraTrack *track, int frame)
+{
+    ExtraMove *moves = extra + track->moves;
+    int behind = track->behind;
+    for (int i = 0; (i < track->move_num) && (moves[i].frame <= frame); i++)
+        if (moves[i].side > 1)
+            behind = moves[i].side - 1;
+    return behind;
+}
+
 #define UCF84_ON 0x2430    // UCF84_On (Header.s)
 #define TM_STANDING 0x2431 // TM_Standing
 void Extra_Mark()
 {
     int mark_rec = (extra != 0) && (rec_state->is_exist != 0);
     int parts = mark_rec ? Extra_GetTrack()->parts : 0;
-    int behind = mark_rec ? Extra_GetTrack()->behind : 0;
+    int behind = mark_rec ? Extra_GetBehind(Extra_GetTrack(), extra_frame + 1) : 0;
     int mark = ((parts & EXTRA_OFFSCREEN) ? 1 : 0) | ((parts & EXTRA_WHISPY) ? 2 : 0) | ((parts & EXTRA_SCREENFALL) ? 4 : 0);
     for (int i = 0; i < 2; i++)
     {
