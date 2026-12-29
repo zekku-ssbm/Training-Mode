@@ -180,7 +180,8 @@ typedef struct FieldsPtr
     u16 at;
     u8 kind;  // 0 value itself; 1 a fighter's GOBJ, 2 its FighterData, by index: ply, 16 for Nana; 3 the bone index; 4 in the
               // FighterData itself, value bytes from its start; 5 an item's GOBJ, 6 its ItemData, by index; 7 a bone of another;
-              // 8 which player; 9 a word of a script of colors, 10 of what it calls
+              // 8 which player; 9 a word of a script of colors, 10 of what it calls; 11 and 12 the same of
+              // his action's script
     u8 index;
     u32 value;
 } FieldsPtr;
@@ -363,6 +364,14 @@ void Fields_Put(u8 *file, FieldsBytes *these, u8 *to, GOBJ *item)
             // (somebody else's bone, value which: what holds him)
             GOBJ *other = Fighter_GetSubcharGObj(ptr->index & 0xF, ptr->index >> 4);
             value = (other == 0) ? 0 : ((FighterData *)other->userdata)->bones[value].joint;
+        }
+        else if ((ptr->kind == 11) || (ptr->kind == 12))
+        {
+            // (the word `value` of his action's script; 12, `index` words into what that word calls)
+            static u32 *(*Fighter_GetAction)(FighterData *fighter, int action) = 0x80085FD4;
+            value = Fighter_GetAction((FighterData *)to, *(int *)(to + 0x14))[3] + (value * 4);
+            if (ptr->kind == 12)
+                value = *(u32 *)value + (ptr->index * 4);
         }
         else if ((ptr->kind == 9) || (ptr->kind == 10))
         {
@@ -663,6 +672,17 @@ void Fields_MakeItems(FieldsHead *fields)
         for (int j = 0; j < 4; j++)
             kept[j] = *(int *)((int)item_data + gamewatch_kept[j]);
         Fields_Put(fields, &this->bytes, item_data, item);
+        if (this->kind == 99)
+        {
+            // (a turnip gets its face before it moves: that takes its animation away)
+            Turnip_SetFace(item, 0, *(int *)((int)item_data + 0xDD8));
+            ItemStateChange(item, this->state, 2);
+            for (int j = 0; j < this->steps; j++)
+                Item_Anim(item);
+            JOBJ_ReqAnimAll(jobj, this->frame);
+            JOBJ_AnimAll(jobj);
+            Fields_Put(fields, &this->bytes, item_data, item);
+        }
         for (int j = 0; (this->kind >= 114) && (this->kind <= 124) && (this->kind != 123) && (j < 4); j++)
             *(int *)((int)item_data + gamewatch_kept[j]) = kept[j];
         *counted_kind = kind;
@@ -700,14 +720,6 @@ void Fields_MakeItems(FieldsHead *fields)
             vars[2] = 0;
             if (this->state == 2)
                 vars[2] = Illusion_MakeGhost(item);
-        }
-        if (this->kind == 99)
-        {
-            // (which begins its animation again)
-            float script = *(float *)((int)item_data + 0x528), frame = *(float *)((int)item_data + 0x5CC);
-            Turnip_SetFace(item, 0, *(int *)((int)item_data + 0xDD8));
-            *(float *)((int)item_data + 0x528) = script;
-            *(float *)((int)item_data + 0x5CC) = frame;
         }
     }
     return;
