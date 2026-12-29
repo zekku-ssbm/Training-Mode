@@ -360,7 +360,7 @@
 # Fighter Data Sizes
 .set  FighterDataOrigSize, 0x23ec
 .set  MEX_FighterDataSize, 0xC       # mex needs additional 0x4 bytes
-.set  TM_FighterDataSize, 0x34       # TM needs additional 0x34 bytes
+.set  TM_FighterDataSize, 0x3C       # TM needs additional 0x3C bytes
 .set  FighterDataTotalSize, FighterDataOrigSize + MEX_FighterDataSize + TM_FighterDataSize
 
 # Fighter Data Start
@@ -411,6 +411,26 @@
 #Damage
   .set TM_SuccessfulSDIInputs,TM_VolatileStart + 0x0
   .set TM_TotalSDIInputs,TM_SuccessfulSDIInputs + 0x2
+#The rules of UCF 0.84 beside those of 0.8 (UCF 0.84 *.asm)
+.set UCF84_Y,TM_FighterDataStart + 0x34       #3 bytes: the controller's own stick Y, this frame's, and one and two before
+.set UCF84_Drop,UCF84_Y + 0x3                 #1 byte: frames of a shield drop's stick
+.set UCF84_On,UCF84_Y + 0x4                   #1 byte: 1 they are on for him, 2 off, whatever the switch says (Extra_Mark)
+#The switch: 1 gives them to everybody. 0: only a fighter a recording plays has them, where its game had
+.set UCF84_ALWAYS,0
+# on to `label` where they are not on for the fighter in `player`
+.ifndef UCF84_MACRO
+.set UCF84_MACRO,1
+.macro ucf84_else label, reg, player
+  lbz \reg, UCF84_On(\player)
+.if UCF84_ALWAYS
+  cmpwi \reg, 2
+  beq \label
+.else
+  cmpwi \reg, 1
+  bne \label
+.endif
+.endm
+.endif
 
 /*
 #SSM Struct Offsets
