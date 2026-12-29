@@ -694,6 +694,24 @@ void Fields_SetStage(FieldsHead *fields)
     return;
 }
 
+// Whose special Kirby has: his hat, and what comes with it, as Melee gives it when he swallows him. His own (4) is none
+void Kirby_SetCopy(GOBJ *kirby, int kind)
+{
+    static void (*Kirby_GiveCopy)(GOBJ *kirby, int kind, int is_heard) = 0x800F1BAC;
+    static void (*Kirby_LoseCopy)(GOBJ *kirby, int is_star) = 0x800F5D04;
+    FighterData *fighter_data = kirby->userdata;
+    if (fighter_data->kind != 4)
+        return;
+    int now = *(int *)((int)fighter_data + 0x2238);
+    if (now == kind)
+        return;
+    if (now != 4)
+        Kirby_LoseCopy(kirby, 0);
+    if (kind != 4)
+        Kirby_GiveCopy(kirby, kind, 0);
+    return;
+}
+
 // That save state was loaded: the rest of the fighters, the items and the stage as the game had them
 static u8 *stc_game_camera = 0x80452C68; // Melee's Camera
 static int (*Match_GetKOs)(GOBJ *fighter) = 0x8016C75C;
@@ -710,6 +728,15 @@ void Extra_SetFields(int state)
         FieldsBytes *this = &these[i];
         if (this->sub == 5)
             continue;
+        if (this->sub == 7)
+        {
+            GOBJ *kirby = Fighter_GetSubcharGObj(this->ply, 0);
+            int kind = 0;
+            Fields_Put(fields, this, (u8 *)&kind, 0);
+            if (kirby != 0)
+                Kirby_SetCopy(kirby, kind);
+            continue;
+        }
         if ((this->sub == 3) || (this->sub == 6))
         {
             Fields_Put(fields, this, (this->sub == 3) ? stc_game_camera : (u8 *)0x804D6480, 0); // (6: the next attack's number)
