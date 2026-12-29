@@ -550,6 +550,41 @@ for _n, _w in (('fox', FOX), ('falcon', FALCON), ('sheik', SHEIK), ('samus', SAM
   case(LAB, _w, FALCO, FD)(_fn)
 
 
+def transforms(by_hand):
+  """Down B to the other one and back, a state saved on frames all through it: the one behind sleeps meanwhile."""
+  def fn(g):
+    there, back = tap(20, B, 3, y=-80), tap(110, B, 3, y=-80)
+    before = [option(1, RECORD, 4, 1)] if by_hand else []
+    out, bad = [], 0
+    for at in (22, 30, 41, 47, 53, 60, 75, 100, 112, 125, 135, 145, 160):
+      good, seen = same_after_load(g, there + back, at, before=before)
+      bad += not good or seen == 'refused'
+      out.append((at, seen))
+    g.play([pad(0), option(0, RECORD, 4, 0)], 5)
+    return bad == 0, out
+  return fn
+
+
+for _n, _w in (('sheik', SHEIK), ('zelda', ZELDA)):
+  for _p in (0, 1):
+    _fn = transforms(_p)
+    _fn.__name__ = 'saved_in_the_transformation_of_' + _n + ('_as_the_opponent' if _p else '')
+    case(LAB, *((FOX, _w) if _p else (_w, FOX)), FD)(_fn)
+
+
+@case(LAB, ICS, FOX, FD)
+def nana_dead_or_alive_in_the_state(g):
+  """A state saved after her death has her asleep, one from before it brings her back, loaded over a game where she lives
+  and over one where she is dead."""
+  dies = place(60, ME2, 0, -300, 1, 0)
+  dead = g.play(lab(40) + [dies, save(240), load(300)], 380)
+  alive = g.play(lab(40) + [save(40), dies, load(240)], 320)
+  asleep = [x.me2.state for x in dead if x.t > 303]
+  awake = [x.me2.state for x in alive if x.t > 243]
+  return (set(asleep) == {11} and 11 not in awake and any(x.me2.state == 11 for x in alive if x.t < 240),
+          (dead and [k for k, _ in __import__('itertools').groupby(asleep)], [k for k, _ in __import__('itertools').groupby(awake)]))
+
+
 # --- more of the Lab ------------------------------------------------------------
 
 @case(LAB, FOX, FALCO, FD)
