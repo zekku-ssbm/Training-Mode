@@ -395,9 +395,10 @@ void Fields_SetPose(GOBJ *fighter, FieldsPose *pose)
         Fighter_BeginAnim(fighter, pose->frame, pose->rate, pose->length);
     if (pose->second >= 0)
         Fighter_BeginSecond(fighter_data, pose->second, pose->second_frame, pose->second_rate);
+    // (-2: only his bones, turned by his move besides its animation)
     if (pose->length != 0)
         Fighter_PlayAnim(fighter);
-    else
+    else if (pose->second != -2)
         JOBJ_AnimAll(*(JOBJ **)((int)fighter_data + 0x8AC));
     for (int i = 0; i < pose->num; i++)
     {
