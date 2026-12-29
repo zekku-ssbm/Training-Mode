@@ -477,6 +477,7 @@ GOBJ *Fields_MakeLinked(int kind, GOBJ *owner)
         return Yoyo_Make(owner, facing, &pos, owner_data->state);
     return String_Make(owner, &pos, owner_data->state, facing);
 }
+#define LINK_JOBJ 0x1D4 // ItemLink
 // The parts' own numbers, from the first one on
 void Fields_SetParts(u8 *file, FieldsItem *this, GOBJ *item)
 {
@@ -490,6 +491,16 @@ void Fields_SetParts(u8 *file, FieldsItem *this, GOBJ *item)
     for (int i = first; (i < this->bytes.chain_num) && (part != 0); i++)
     {
         Fields_Put(file, &these[i], part, item);
+        JOBJ *jobj = *(JOBJ **)(part + LINK_JOBJ);
+        if ((these[i].pose != 0) && (jobj != 0))
+        {
+            // (its model: the one behind it hangs from where it is)
+            float *model = file + these[i].pose;
+            memcpy(&jobj->rot, model, sizeof(jobj->rot));
+            memcpy(&jobj->scale, model + 4, sizeof(jobj->scale));
+            memcpy(&jobj->trans, model + 7, sizeof(jobj->trans));
+            JOBJ_SetMtxDirtySub(jobj);
+        }
         part = *(u8 **)(part + 4);
     }
     return;
