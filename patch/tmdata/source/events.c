@@ -1921,6 +1921,72 @@ void Fighter_Untie(FighterData *fighter_data)
     JOBJ_SetMtxDirtySub(jobj);
     return;
 }
+// The bubbles a move puts up, as its character's file has them: his kind, which one (0 what a hit is taken on, a shield, a
+// counter or Toad; 1 a reflector; 2 an absorber), where in his own attributes, Melee's answer to a hit on it
+typedef struct BubbleOf
+{
+    u8 kind;
+    u8 which;
+    u16 at;
+    void *on_hit;
+} BubbleOf;
+static BubbleOf bubbles_of[] = {
+    {0, 1, 0x60, 0},           // Mario's cape
+    {21, 1, 0x60, 0},          // Dr. Mario's
+    {1, 1, 0xB0, 0x800E9A68},  // Fox
+    {22, 1, 0xB0, 0x800E9A68}, // Falco
+    {19, 1, 0x84, 0x8013ADB0}, // Zelda
+    {16, 1, 0x1C, 0x80146CC8}, // Mewtwo's Confusion
+    {8, 1, 0xB8, 0x80114BF4},  // Ness's bat
+    {8, 2, 0x98, 0},           // and his PSI Magnet
+    {24, 2, 0x80, 0},          // Mr. Game & Watch's bucket
+    {18, 0, 0x64, 0x80139140}, // Marth's counter
+    {26, 0, 0x64, 0x80139140}, // Roy's
+    {9, 0, 0xAC, 0x8011EC6C},  // Peach's Toad
+    {6, 0, 0xC4, 0x800EB334},  // Link's shield
+    {20, 0, 0xC4, 0x80149114}, // Young Link's
+};
+// A bubble that is on and has no bone: a file says that a shield, a reflector or an absorber is up, and not where, and the
+// first look at who touches it stopped the game. It gets the bone, the place and the size its move gives it
+void Fighter_BoneBubbles(FighterData *fighter_data)
+{
+    int is_on[3] = {fighter_data->flags.shield_enable, fighter_data->flags.reflect_enable, fighter_data->flags.absorb_enable};
+    // (the three are alike: bone, a flag, two places and a size)
+    struct shield_update *bubbles[3] = {&fighter_data->shield_bubble, (void *)&fighter_data->reflect_bubble, (void *)&fighter_data->absorb_bubble};
+    for (int which = 0; which < 3; which++)
+    {
+        struct shield_update *bubble = bubbles[which];
+        if ((is_on[which] == 0) || (bubble->bone != 0))
+            continue;
+        for (int i = 0; i < (sizeof(bubbles_of) / sizeof(BubbleOf)); i++)
+        {
+            BubbleOf *this = &bubbles_of[i];
+            if ((this->kind != fighter_data->kind) || (this->which != which) || (fighter_data->state < 341))
+                continue;
+            // (a reflector's has the damage it takes behind its bone)
+            u8 *desc = (u8 *)fighter_data->special_attributes + this->at;
+            Vec3 *offset = desc + ((which == 1) ? 8 : 4);
+            bubble->bone = fighter_data->bones[*(int *)desc].joint;
+            bubble->offset = *offset;
+            bubble->size_mult = *(float *)(offset + 1);
+            if (which == 1)
+            {
+                int *hit = (u8 *)fighter_data + 0x1A30;
+                hit[0] = *(int *)(desc + 4);
+                hit[1] = *(int *)(desc + 0x18);
+                hit[2] = *(int *)(desc + 0x1C);
+            }
+            void **on_hit = (u8 *)fighter_data + ((which == 0) ? 0x21C4 : 0x21C8);
+            if ((which != 2) && (*on_hit == 0))
+                *on_hit = this->on_hit;
+        }
+        // (one of no move here: where his shield is)
+        if (bubble->bone == 0)
+            bubble->bone = fighter_data->bones[fighter_data->ftData->modelLookup[0x11]].joint;
+    }
+    return;
+}
+
 int Savestate_Load(Savestate *savestate)
 {
     int is_over = stc_event_vars.is_load_over;
@@ -2247,6 +2313,9 @@ int Savestate_Load(Savestate *savestate)
 
                         Fighter_UpdateShieldGFX(fighter, 1);
                     }
+
+                    // a bubble that is on is on a bone
+                    Fighter_BoneBubbles(fighter_data);
 
                     // process dynamics
 
