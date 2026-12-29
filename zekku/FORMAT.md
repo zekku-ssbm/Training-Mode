@@ -213,7 +213,7 @@ A block, 20 bytes, bytes of one structure of the game:
 
 The C-stick's ends are frames, not bytes: whose + 0x10 times which end (0 right, 1 left, 2 up, 3 down), and spans of u16 first frame after this state and u16 how many. On them the controller fix made the C-stick 1.0 where the replay has 0.9875.
 
-A pointer, 8 bytes: u16 place, u8 kind, u8 index, u32 value. Kinds: 0 the value itself; 1 a fighter's object and 2 his data, index 0 or 1, + 16 for Nana; 3 the joint of the bone index; 4 the structure's own address + value; 5 an item's object and 6 its data.
+A pointer, 8 bytes: u16 place, u8 kind, u8 index, u32 value. Kinds: 0 the value itself; 1 a fighter's object and 2 his data, index 0 or 1, + 16 for Nana; 3 the joint of the bone index; 4 the structure's own address + value; 5 an item's object and 6 its data; 7 the joint of bone value of the fighter index; 8 the number of the player index, in value bytes (1 or 4).
 
 A pose is for a fighter between two animations: float frame, float speed, float length of the change, float frame and float speed of the second animation, s16 its number or -1, u16 joints; then each joint, 32 bytes: u8 bone, u8 1 where its turn is a quaternion, u16 0, float[4] turn, float[3] place.
 

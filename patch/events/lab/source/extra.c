@@ -357,6 +357,19 @@ void Fields_Put(u8 *file, FieldsBytes *these, u8 *to, GOBJ *item)
             GOBJ *other = fields_items[ptr->index];
             value = (other == 0) ? 0 : (ptr->kind == 5) ? other : other->userdata;
         }
+        else if (ptr->kind == 8)
+        {
+            // (which player, value how many bytes: Practice's have their own numbers)
+            GOBJ *other = Fighter_GetSubcharGObj(ptr->index, 0);
+            if (other == 0)
+                continue;
+            if (value == 1)
+            {
+                *(to + ptr->at) = ((FighterData *)other->userdata)->ply;
+                continue;
+            }
+            value = ((FighterData *)other->userdata)->ply;
+        }
         *(u32 *)(to + ptr->at) = value;
     }
     return;
