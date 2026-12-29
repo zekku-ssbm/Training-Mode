@@ -120,7 +120,7 @@ typedef struct FieldsBytes
     u16 ptrs; // FieldsPtr
     u16 pose; // FieldsPose, 0 for none
     u16 chain_num;
-    u16 chains; // FieldsChain
+    u16 chains; // FieldsChain; of a linked item its parts, FieldsBytes
 } FieldsBytes;
 // A tail or an ear that swings by itself and can be hit
 typedef struct FieldsChain
@@ -429,6 +429,41 @@ static void (*Item_Attach)(GOBJ *item, GOBJ *fighter, int bone) = 0x8026AB54;
 static void (*JOBJ_FollowJoint)(JOBJ *jobj, JOBJ *to) = 0x8000C2F8;
 static void (*Turnip_SetFace)(GOBJ *item, int x1, float face) = 0x80273670;
 static void (*Item_Anim)(GOBJ *item) = 0x802694CC;
+// An item of several parts that hold on to each other (tethers, Sheik's chain, Ness's yo-yo): Melee's own maker builds them
+GOBJ *Fields_MakeLinked(int kind, GOBJ *owner)
+{
+    static GOBJ *(*Hookshot_Make)(GOBJ *owner, Vec3 *pos, float facing, int kind) = 0x802A2BA4;
+    static GOBJ *(*Grapple_Make)(GOBJ *owner, Vec3 *pos, float facing) = 0x802B7C18;
+    static GOBJ *(*Chain_Make)(GOBJ *owner, Vec3 *pos, float facing) = 0x802BB290;
+    static GOBJ *(*Yoyo_Make)(GOBJ *owner, float facing, Vec3 *pos, int action) = 0x802BE9D8;
+    static GOBJ *(*String_Make)(GOBJ *owner, Vec3 *pos, int action, float facing) = 0x802C27D4;
+    FighterData *owner_data = owner->userdata;
+    Vec3 pos = owner_data->phys.pos;
+    float facing = owner_data->facing_direction;
+    if ((kind == 62) || (kind == 63))
+        return Hookshot_Make(owner, &pos, facing, kind);
+    if (kind == 96)
+        return Grapple_Make(owner, &pos, facing);
+    if (kind == 97)
+        return Chain_Make(owner, &pos, facing);
+    if (kind == 102)
+        return Yoyo_Make(owner, facing, &pos, owner_data->state);
+    return String_Make(owner, &pos, owner_data->state, facing);
+}
+// The parts' own numbers, from the first one on
+void Fields_SetParts(u8 *file, FieldsItem *this, GOBJ *item)
+{
+    int at = (this->kind == 102) ? 8 : (this->kind == 113) ? 4 : 0;
+    u8 *part = *(u8 **)((int)item->userdata + 0xDD4 + at);
+    FieldsBytes *these = file + this->bytes.chains;
+    for (int i = 0; (i < this->bytes.chain_num) && (part != 0); i++)
+    {
+        Fields_Put(file, &these[i], part, item);
+        part = *(u8 **)(part + 4);
+    }
+    return;
+}
+
 void Fields_MakeItems(FieldsHead *fields)
 {
     for (GOBJ *this = (*stc_gobj_list)->item, *next; this != 0; this = next)
@@ -444,6 +479,14 @@ void Fields_MakeItems(FieldsHead *fields)
         GOBJ *owner = this->is_owned ? Fighter_GetSubcharGObj(this->bytes.ply, this->bytes.sub & 1) : 0;
         if (this->is_owned && (owner == 0))
             continue;
+        if (this->bytes.chain_num != 0)
+        {
+            GOBJ *linked = (owner == 0) ? 0 : Fields_MakeLinked(this->kind, owner);
+            fields_items[i] = linked;
+            if (linked != 0)
+                ItemStateChange(linked, this->state, 2);
+            continue;
+        }
         SpawnItem spawn;
         memset(&spawn, 0, sizeof(spawn));
         spawn.parent_gobj = owner;
@@ -506,6 +549,11 @@ void Fields_MakeItems(FieldsHead *fields)
             *(int *)((int)item_data + gamewatch_kept[j]) = kept[j];
         *counted_kind = kind;
         *flags = (*flags & ~0x20000) | is_counted;
+        if (this->bytes.chain_num != 0)
+        {
+            Fields_SetParts(fields, this, item);
+            continue;
+        }
         // (its animation goes at its own speed: a sword's swing)
         static void (*JObj_SetRate)(JOBJ *jobj, float rate) = 0x8000BA0C;
         JObj_SetRate(jobj, *(float *)((int)item_data + 0x5D0));
