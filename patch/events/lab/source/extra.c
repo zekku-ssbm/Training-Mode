@@ -467,10 +467,16 @@ GOBJ *Fields_MakeLinked(int kind, GOBJ *owner)
     FighterData *owner_data = owner->userdata;
     Vec3 pos = owner_data->phys.pos;
     float facing = owner_data->facing_direction;
-    if ((kind == 62) || (kind == 63))
-        return Hookshot_Make(owner, &pos, facing, kind);
-    if (kind == 96)
-        return Grapple_Make(owner, &pos, facing);
+    if ((kind == 62) || (kind == 63) || (kind == 96))
+    {
+        // (one thrown in the air is of other parts, and the maker asks the action it is thrown in: he hangs on it by now)
+        int state = owner_data->state;
+        if (state == ((kind == 96) ? 358 : 361))
+            owner_data->state = state - 1;
+        GOBJ *item = (kind == 96) ? Grapple_Make(owner, &pos, facing) : Hookshot_Make(owner, &pos, facing, kind);
+        owner_data->state = state;
+        return item;
+    }
     if (kind == 97)
         return Chain_Make(owner, &pos, facing);
     if (kind == 102)
