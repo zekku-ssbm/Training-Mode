@@ -1004,6 +1004,11 @@ void Extra_SetFields(int state)
         // Nana taunts when her player's KOs are not as many as she remembers: here they are this match's, not her game's
         if (this->sub == 1)
             *(int *)((int)fighter->userdata + 0x1B14) = Match_GetKOs(fighter);
+        // (how far he reaches to either side and up, as Melee works it out at the end of every frame: Nana keeps her distance by
+        // Popo's)
+        static void (*Fighter_Measure)(FighterData *fighter) = 0x800A0DA4;
+        if (this->sub < 2)
+            Fighter_Measure(fighter->userdata);
     }
     Fields_SetStage(fields);
     if (fields->attacks != 0)
