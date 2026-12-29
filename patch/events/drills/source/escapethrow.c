@@ -4,7 +4,9 @@
 #include "drill.c"
 
 #define ET_NEXT 45           // frames between rounds
-#define ET_REACH 9           // they grab from this near
+#define ET_REACH 9           // they grab from this near,
+#define ET_REACH_WIDE 20     // or from here when they come no nearer: two bodies hold each other off, a wide one's sooner
+#define ET_HELD_OFF 6        // frames of that
 #define ET_HOLD_MIN 6        // frames they hold you before the throw
 #define ET_HOLD_MORE 30      //
 #define ET_SAFE 20           // frames after you got out in which a hit is still the follow-up
@@ -52,6 +54,8 @@ enum EtState
 };
 static int et_state;
 static int et_wait;      // frames before they do the next thing
+static float et_near;    // as they walk up: the nearest they came
+static int et_held_off;  // frames since they came nearer
 static int et_throw;     // EtOption, the throw they picked
 static float et_angle;   // the throw goes this way, degrees from straight away of them, 90 is up
 static int et_di;        // degrees you turned it
@@ -77,6 +81,8 @@ void EscapeThrow_Start()
 
     et_state = ET_STANDING;
     et_wait = 20 + HSD_Randi(30);
+    et_near = ET_REACH_WIDE;
+    et_held_off = 0;
     et_can = 0;
     et_out = 0;
     return;
@@ -112,8 +118,21 @@ void EscapeThrow_Press(FighterData *cpu_data, FighterData *hmn_data)
     if (et_state == ET_STANDING)
     {
         if (et_wait > 0)
+        {
             et_wait--;
-        else if ((x > ET_REACH) && (state != ASID_CATCH))
+            return;
+        }
+        // walking and no nearer for it, though you stand there: held off (pushed apart a third of a unit every other frame)
+        int is_walk = (state >= ASID_WALKSLOW) && (state <= ASID_WALKFAST);
+        int is_stand = (hmn_data->phys.air_state == 0) && (Drill_Abs(hmn_data->phys.self_vel.X) < 0.05);
+        if (is_walk && is_stand && (x < ET_REACH_WIDE) && (x > et_near - 0.2) && (x < et_near + 1))
+            et_held_off++;
+        else
+        {
+            et_near = x;
+            et_held_off = 0;
+        }
+        if ((x > ET_REACH) && (et_held_off < ET_HELD_OFF) && (state != ASID_CATCH))
             cpu_data->cpu.lstickX = 60 * dir;
         else if ((hmn_data->phys.air_state == 0) && (state != ASID_CATCH) && (cpu_data->input.held == 0))
             cpu_data->cpu.held = PAD_TRIGGER_Z;
