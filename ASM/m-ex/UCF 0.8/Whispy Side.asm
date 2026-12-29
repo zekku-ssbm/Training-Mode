@@ -6,7 +6,7 @@
 # (WhispyBlowDirFix): so it is for a recording of such a game, which marks its fighters (Extra_Mark, the Lab's extra.c)
 	lwz	r12, 0x2C(r29)
 	lbz	r3, MEX_align(r12)
-	rlwinm	r0, r3, 0, 24, 29
+	rlwinm	r0, r3, 0, 24, 28
 	cmpwi	r0, 0x58
 	bne	0f
 	rlwinm.	r0, r3, 0, 30, 30
