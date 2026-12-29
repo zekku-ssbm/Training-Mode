@@ -744,6 +744,30 @@ int Fighter_PlayScript(FighterData *fighter_data)
     return 1;
 }
 
+// Parts of him with an animation of their own, five at most: a hand that holds something, a blaster's grip. The bones it moves
+// are left out of his action's, by a mark on each. Those the load has go, those of the state begin
+typedef struct FighterGrip
+{
+    int x0;
+    float length, frame, rate; // how long he mixes into it
+    s8 next, now;              // -1 none
+    s16 x12;
+} FighterGrip;
+void Fields_SetGrips(FieldsHead *fields, FieldsBytes *this, GOBJ *fighter)
+{
+    static void (*Grip_Begin)(GOBJ *fighter, int part, int anim, float length) = 0x80070B88;
+    static void (*Grip_End)(GOBJ *fighter, int part) = 0x80070CC4;
+    FighterGrip *grips = (int)fighter->userdata + 0x8B0;
+    for (int i = 0; i < 5; i++)
+        if (grips[i].now != -1)
+            Grip_End(fighter, i);
+    Fields_Put(fields, this, fighter->userdata, 0);
+    for (int i = 0; i < 5; i++)
+        if (grips[i].now != -1)
+            Grip_Begin(fighter, i, grips[i].now, 0);
+    return; // (its numbers come with the rest of his)
+}
+
 // That save state was loaded: the rest of the fighters, the items and the stage as the game had them
 static u8 *stc_game_camera = 0x80452C68; // Melee's Camera
 static int (*Match_GetKOs)(GOBJ *fighter) = 0x8016C75C;
@@ -794,10 +818,12 @@ void Extra_SetFields(int state)
             continue;
         }
         GOBJ *fighter = Fighter_GetSubcharGObj(this->ply, this->sub & 1);
-        if ((fighter != 0) && (this->pose != 0))
-            Fields_SetPose(fighter, (u8 *)fields + this->pose);
         if (fighter == 0)
             continue;
+        if (this->sub < 2)
+            Fields_SetGrips(fields, this, fighter);
+        if (this->pose != 0)
+            Fields_SetPose(fighter, (u8 *)fields + this->pose);
         Fields_SetChains(fields, this, fighter);
         Fields_Put(fields, this, (this->sub == 2) ? Fighter_GetStaleMoveTable(this->ply) : fighter->userdata, 0);
         if ((this->sub < 2) && Fighter_PlayScript(fighter->userdata))
