@@ -215,7 +215,7 @@ The C-stick's ends are frames, not bytes: whose + 0x10 times which end (0 right,
 
 A pointer, 8 bytes: u16 place, u8 kind, u8 index, u32 value. Kinds: 0 the value itself; 1 a fighter's object and 2 his data, index 0 or 1, + 16 for Nana; 3 the joint of the bone index; 4 the structure's own address + value; 5 an item's object and 6 its data; 7 the joint of bone value of the fighter index; 8 the number of the player index, in value bytes (1 or 4).
 
-A pose is for a fighter between two animations: float frame, float speed, float length of the change, float frame and float speed of the second animation, s16 its number or -1, u16 joints; then each joint, 32 bytes: u8 bone, u8 1 where its turn is a quaternion, u16 0, float[4] turn, float[3] place.
+A pose is for a fighter between two animations: float frame, float speed, float length of the change, float frame and float speed of the second animation, s16 its number or -1, u16 joints; then each joint, 44 bytes: u8 bone, u8 1 where its turn is a quaternion, u16 0, float[4] turn, float[3] place, float[3] size.
 
 A set of bones, 16 bytes: u8 which, u8 bones, u16 where they are, float[3]. Each bone, 156 bytes: float[4] turn, then Melee's record of it from 0x04 on.
 

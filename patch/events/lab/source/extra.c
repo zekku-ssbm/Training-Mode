@@ -154,6 +154,7 @@ typedef struct FieldsJoint
     u16 x2;
     float rot[4];
     float trans[3];
+    float scale[3];
 } FieldsJoint;
 typedef struct FieldsItem
 {
@@ -410,6 +411,7 @@ void Fields_SetPose(GOBJ *fighter, FieldsPose *pose)
             jobj->flags &= ~(1 << 17);
         memcpy(&jobj->rot, joints[i].rot, sizeof(joints[i].rot));
         memcpy(&jobj->trans, joints[i].trans, sizeof(joints[i].trans));
+        memcpy(&jobj->scale, joints[i].scale, sizeof(joints[i].scale));
     }
     JOBJ_SetMtxDirtySub(fighter->hsd_object);
     return;
