@@ -6,9 +6,12 @@
 # Slippi's own rule for its online games is the stage's camera bounds (BrawlOffscreenDamage): so it is for a
 # recording of such a game, which marks its fighters (Extra_Mark, the Lab's extra.c)
 	lbz	r12, MEX_align(r31)
-	cmpwi	r12, 0x5B
-	beq	0f
-	branchl	r12, 0x802fc998		# Original Line
+	rlwinm	r0, r12, 0, 24, 29
+	cmpwi	r0, 0x58
+	bne	4f
+	rlwinm.	r0, r12, 0, 31, 31
+	bne	0f
+4:	branchl	r12, 0x802fc998		# Original Line
 	b	3f
 
 0:	lbz	r3, 0x221F(r31)		# asleep
