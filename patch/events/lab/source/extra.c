@@ -1273,6 +1273,11 @@ void Extra_Think(GOBJ *gobj)
     if ((extra == 0) || (rec_state->is_exist == 0))
         return;
 
+    // (a load makes him the computer's again until the event thinks: it would think for him this frame, and draw random
+    // numbers before the first ones of the recording)
+    if (LabOptions_Record[OPTREC_CPUMODE].option_val != 0)
+        Fighter_SetSlotType(1, 0);
+
     int frame = event_vars->game_timer - rec_state->frame;
     if (frame < 1)
         return;
