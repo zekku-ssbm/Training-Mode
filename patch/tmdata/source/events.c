@@ -2073,8 +2073,9 @@ int Savestate_Load(Savestate *savestate)
                     // sleep
                     Fighter_EnterSleep(fighter, 0);
 
-                    // a partner who was dead in the state stays asleep, as Melee leaves her until her leader comes back
-                    if ((j == 1) && (ft_data->state == ASID_SLEEP))
+                    // Nana (11) who was dead in the state stays asleep, as Melee leaves her until Popo comes back. Not Zelda
+                    // behind Sheik, nor Sheik behind Zelda: asleep too, and brought back by the transformation
+                    if ((j == 1) && (fighter_data->kind == 11) && (ft_data->state == ASID_SLEEP))
                         continue;
 
                     fighter_data->state = ft_data->state;
