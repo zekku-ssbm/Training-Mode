@@ -1306,10 +1306,22 @@ typedef struct ItemKept
     GOBJ *made;
     u8 bytes[ITEM_SIZE];
 } ItemKept;
+// What a Savestate leaves out of a fighter, by place: how far the animation has moved him, timers, what his hurtboxes are,
+// who threw him (gone, the thrower was hit by the one he had thrown). Then Nana's own mind, all of it
+static u16 fighter_left[][2] = {{0x30, 0x34}, {0x594, 0x598}, {0x68C, 0x6F0}, {0x898, 0x89C}, {0x8A0, 0x8A4}, {0x8B0, 0x914},
+                                {0x1198, 0x1614}, {0x1828, 0x182C}, {0x1960, 0x1968}, {0x196C, 0x1974}, {0x2004, 0x203C},
+                                {0x2064, 0x20A0}, {0x2100, 0x2114}, {0x213C, 0x2184}, {0x2188, 0x2190}, {0x1A88, 0x2004}};
+#define FIGHTER_LEFT 0xBBC // bytes of all of them
+typedef struct FighterKept
+{
+    GOBJ *gobj;
+    u8 bytes[FIGHTER_LEFT];
+} FighterKept;
 typedef struct ItemsKept
 {
     Savestate *of;
     ItemKept *first;
+    FighterKept *fighters[4];
 } ItemsKept;
 static ItemsKept items_kept[4];
 static EventDesc *static_eventInfo;
@@ -1759,8 +1771,30 @@ void Items_Forget(ItemsKept *kept)
         next = this->next;
         HSD_Free(this);
     }
+    for (int i = 0; i < 4; i++)
+    {
+        if (kept->fighters[i] != 0)
+            HSD_Free(kept->fighters[i]);
+        kept->fighters[i] = 0;
+    }
     kept->first = 0;
     kept->of = 0;
+    return;
+}
+// those bytes of a fighter from (is_load 0) or into him
+void Fighter_CopyLeft(FighterKept *kept, FighterData *fighter_data, int is_load)
+{
+    int num = sizeof(fighter_left) / sizeof(fighter_left[0]);
+    if (fighter_data->flags.ms != 1)
+        num--;
+    u8 *at = kept->bytes;
+    for (int i = 0; i < num; i++)
+    {
+        int size = fighter_left[i][1] - fighter_left[i][0];
+        u8 *his = (u8 *)fighter_data + fighter_left[i][0];
+        memcpy(is_load ? his : at, is_load ? at : his, size);
+        at += size;
+    }
     return;
 }
 void Items_Save(Savestate *savestate)
@@ -1775,6 +1809,17 @@ void Items_Save(Savestate *savestate)
     }
     if (kept == 0)
         return;
+    kept->of = savestate;
+    int fighter_num = 0;
+    for (GOBJ *fighter = (*stc_gobj_list)->fighter; (fighter != 0) && (fighter_num < 4); fighter = fighter->next)
+    {
+        FighterKept *this = HSD_MemAlloc(sizeof(FighterKept));
+        if (this == 0)
+            break;
+        this->gobj = fighter;
+        Fighter_CopyLeft(this, fighter->userdata, 0);
+        kept->fighters[fighter_num++] = this;
+    }
     ItemKept **last = &kept->first;
     int num = 0;
     for (GOBJ *item = (*stc_gobj_list)->item; (item != 0) && (num < 12); item = item->next)
@@ -1800,7 +1845,6 @@ void Items_Save(Savestate *savestate)
         memcpy(this->bytes, item_data, ITEM_SIZE);
         *last = this;
         last = &this->next;
-        kept->of = savestate;
         num++;
     }
     return;
@@ -1830,6 +1874,9 @@ void Items_Load(Savestate *savestate)
             kept = &items_kept[i];
     if (kept == 0)
         return;
+    for (int i = 0; i < 4; i++)
+        if (kept->fighters[i] != 0)
+            Fighter_CopyLeft(kept->fighters[i], kept->fighters[i]->gobj->userdata, 1);
     for (ItemKept *this = kept->first; this != 0; this = this->next)
     {
         ItemData *was = this->bytes;
