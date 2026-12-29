@@ -506,6 +506,9 @@ void Fields_MakeItems(FieldsHead *fields)
             *(int *)((int)item_data + gamewatch_kept[j]) = kept[j];
         *counted_kind = kind;
         *flags = (*flags & ~0x20000) | is_counted;
+        // (its animation goes at its own speed: a sword's swing)
+        static void (*JObj_SetRate)(JOBJ *jobj, float rate) = 0x8000BA0C;
+        JObj_SetRate(jobj, *(float *)((int)item_data + 0x5D0));
         memcpy(&jobj->rot, this->rot, sizeof(this->rot));
         memcpy(&jobj->scale, this->scale, sizeof(this->scale));
         jobj->trans = item_data->pos;
