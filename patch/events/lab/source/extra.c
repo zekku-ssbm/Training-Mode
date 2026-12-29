@@ -346,6 +346,12 @@ void Fields_Put(u8 *file, FieldsBytes *these, u8 *to, GOBJ *item)
         }
         else if (ptr->kind == 4)
             value += (u32)to;
+        else if (ptr->kind == 7)
+        {
+            // (somebody else's bone, value which: what holds him)
+            GOBJ *other = Fighter_GetSubcharGObj(ptr->index & 0xF, ptr->index >> 4);
+            value = (other == 0) ? 0 : ((FighterData *)other->userdata)->bones[value].joint;
+        }
         else if ((ptr->kind == 5) || (ptr->kind == 6))
         {
             GOBJ *other = fields_items[ptr->index];
