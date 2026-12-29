@@ -494,7 +494,8 @@ GOBJ *Fields_MakeLinked(int kind, int parts, GOBJ *owner)
         else
             owner_data->state = (parts > ((kind == 62) ? 19 : 13)) ? 360 : 212;
         // (Samus's is twice as long on the ground after four presses at the right time, which she counts)
-        int *presses = (int)owner_data + 0x2240, *in_air = (int)owner_data + 0xE0;
+        u8 *presses = (int)owner_data + 0x2240;
+        int *in_air = (int)owner_data + 0xE0;
         int was_presses = *presses, was_in_air = *in_air;
         if (kind == 96)
         {
