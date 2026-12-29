@@ -162,7 +162,7 @@ typedef struct FieldsItem
     u16 kind;
     u8 state;
     u8 is_owned; // 0 nobody's
-    u8 hold;     // 1 in its owner's hand, 2 it hangs on his bone, 0 neither
+    u8 hold;     // 1 in its owner's hand, 2 it hangs on his bone, 3 on his hand, but it is not the item he holds, 0 neither
     u8 bone;
     u8 steps;    // so many frames its script went on
     u8 hold_kind;
@@ -473,7 +473,7 @@ static void (*JOBJ_FollowJoint)(JOBJ *jobj, JOBJ *to) = 0x8000C2F8;
 static void (*Turnip_SetFace)(GOBJ *item, int x1, float face) = 0x80273670;
 static void (*Item_Anim)(GOBJ *item) = 0x802694CC;
 // An item of several parts that hold on to each other (tethers, Sheik's chain, Ness's yo-yo): Melee's own maker builds them
-GOBJ *Fields_MakeLinked(int kind, GOBJ *owner)
+GOBJ *Fields_MakeLinked(int kind, int parts, GOBJ *owner)
 {
     static GOBJ *(*Hookshot_Make)(GOBJ *owner, Vec3 *pos, float facing, int kind) = 0x802A2BA4;
     static GOBJ *(*Grapple_Make)(GOBJ *owner, Vec3 *pos, float facing) = 0x802B7C18;
@@ -485,10 +485,13 @@ GOBJ *Fields_MakeLinked(int kind, GOBJ *owner)
     float facing = owner_data->facing_direction;
     if ((kind == 62) || (kind == 63) || (kind == 96))
     {
-        // (one thrown in the air is of other parts, and the maker asks the action it is thrown in: he hangs on it by now)
+        // (it is of as many parts as the action has that it is thrown in, and in no other the maker makes one: he may hang on it by
+        // now, pull somebody in, or have landed)
         int state = owner_data->state;
-        if (state == ((kind == 96) ? 358 : 361))
-            owner_data->state = state - 1;
+        if (kind == 96)
+            owner_data->state = (parts > 55) ? 212 : (parts > 38) ? 357 : 214;
+        else
+            owner_data->state = (parts > ((kind == 62) ? 19 : 13)) ? 360 : 212;
         GOBJ *item = (kind == 96) ? Grapple_Make(owner, &pos, facing) : Hookshot_Make(owner, &pos, facing, kind);
         owner_data->state = state;
         return item;
@@ -545,7 +548,7 @@ void Fields_MakeItems(FieldsHead *fields)
             continue;
         if (this->bytes.chain_num != 0)
         {
-            GOBJ *linked = (owner == 0) ? 0 : Fields_MakeLinked(this->kind, owner);
+            GOBJ *linked = (owner == 0) ? 0 : Fields_MakeLinked(this->kind, this->bytes.chain_num, owner);
             fields_items[i] = linked;
             if (linked != 0)
                 ItemStateChange(linked, this->state, 2);
@@ -580,6 +583,12 @@ void Fields_MakeItems(FieldsHead *fields)
         {
             owner_data->heldItem = item;
             Item_Attach(item, owner, this->bone);
+        }
+        if (this->hold == 3)
+        {
+            // (the way Melee hangs it there, without the sound and what the item does besides when it is picked up)
+            static void (*Item_Hang)(GOBJ *item, GOBJ *fighter, int bone) = 0x802742F4;
+            Item_Hang(item, owner, this->bone);
         }
         ItemStateChange(item, this->state, 2);
         if (this->hold == 2)

@@ -219,7 +219,7 @@ A pose is for a fighter between two animations: float frame, float speed, float 
 
 A set of bones, 16 bytes: u8 which, u8 bones, u16 where they are, float[3]. Each bone, 156 bytes: float[4] turn, then Melee's record of it from 0x04 on.
 
-An item is a block (its data; whose and what: its owner) and 40 bytes more: u16 item ID, u8 state, u8 1 if somebody's, u8 1 in the hand or 2 on a bone, u8 the bone, u8 frames its script went on, u8 how it is held, float its animation's frame, float its speed, float[3] turn, float[3] size.
+An item is a block (its data; whose and what: its owner) and 40 bytes more: u16 item ID, u8 state, u8 1 if somebody's, u8 1 in the hand, 2 on a bone or 3 on the hand without being the item he holds, u8 the bone, u8 frames its script went on, u8 how it is held, float its animation's frame, float its speed, float[3] turn, float[3] size.
 
 An object of the stage is a block (its data) and 8 bytes more: u16 its number, s16 animation or -1, float frame.
 
