@@ -200,7 +200,7 @@ A block, 20 bytes, bytes of one structure of the game:
 | At | Type | |
 |---|---|---|
 | 0x00 | u8 | whose: 0 the player's, 1 the opponent's |
-| 0x01 | u8 | what: 0 the fighter, 1 Nana, 2 his stale moves, 3 the camera, 4 the camera's view of him (whose + 0x10: of Nana), 5 the ends of his C-stick, 6 the numbers the game gives the next action (0x804D6480) and the next items (0x804D6D08, 16 bytes), 7 whose special his Kirby has (4 none; before the items), 8 the needles of Sheik asleep behind Zelda |
+| 0x01 | u8 | what: 0 the fighter, 1 Nana, 2 his stale moves, 3 the camera, 4 the camera's view of him (whose + 0x10: of Nana), 5 the ends of his C-stick, 6 the numbers the game gives the next action (0x804D6480) and the next items (0x804D6D08, 16 bytes), 7 whose special his Kirby has (4 none; before the items), 8 the needles of Sheik asleep behind Zelda, 9 the order Melee has the stage's floors and ceilings in (four s16: still floors, moving floors, still ceilings, moving ceilings; then of each the line it begins with; after all that moves the stage) |
 | 0x02 | u16 | spans |
 | 0x04 | u16 | where they are: u16 place in the structure, u16 bytes |
 | 0x06 | u16 | where their bytes are, one after another, compressed |

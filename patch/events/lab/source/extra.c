@@ -1019,6 +1019,71 @@ void Fields_SetGrips(FieldsHead *fields, FieldsBytes *this, GOBJ *fighter)
 // That save state was loaded: the rest of the fighters, the items and the stage as the game had them
 static u8 *stc_game_camera = 0x80452C68; // Melee's Camera
 static int (*Match_GetKOs)(GOBJ *fighter) = 0x8016C75C;
+// The order Melee has the stage's floors and ceilings in (sub 9). It turns its lists around whenever a part of the stage
+// moves, and a computer's fighter, Nana, lands on the first floor she can reach. After everything that moves the stage
+typedef struct Island
+{
+    struct Island *next;
+    u8 x4[0x20];
+    s16 line; // it begins with
+} Island;
+void Fields_SetFloors(FieldsHead *fields)
+{
+    if (fields == 0)
+        return;
+    FieldsBytes *these = (u8 *)fields + sizeof(FieldsHead);
+    for (int i = 0; i < fields->num; i++)
+    {
+        if (these[i].sub != 9)
+            continue;
+        s16 order[204];
+        FieldsSpan *spans = (u8 *)fields + these[i].spans;
+        if (spans->size > sizeof(order))
+            return;
+        Fields_Put(fields, &these[i], (u8 *)order, 0);
+        s16 *line = &order[4];
+        // (floors: the first of all, the last that never moves, the first that moves; and the same of the ceilings)
+        static u8 firsts[2] = {0x0, 0x4}, lasts[2] = {0x8, 0xC}, movings[2] = {0x10, 0x14};
+        u8 *root = 0x80458E88;
+        for (int j = 0; j < 2; j++)
+        {
+            int still = order[j * 2], num = still + order[(j * 2) + 1];
+            Island **first = root + firsts[j], **last = root + lasts[j], **moving = root + movings[j];
+            Island *now[100];
+            int now_num = 0, found = 0;
+            for (Island *island = *first; (island != 0) && (now_num < 100); island = island->next)
+                now[now_num++] = island;
+            if ((now_num == num) && (num > 0))
+            {
+                Island *then[100];
+                for (int k = 0; k < num; k++)
+                {
+                    then[k] = 0;
+                    for (int l = 0; l < num; l++)
+                        if ((now[l] != 0) && (now[l]->line == line[k]))
+                        {
+                            then[k] = now[l];
+                            now[l] = 0;
+                            found++;
+                            break;
+                        }
+                }
+                // (only where they are the same ones)
+                if (found == num)
+                {
+                    for (int k = 0; k < num; k++)
+                        then[k]->next = (k == (num - 1)) ? 0 : then[k + 1];
+                    *first = then[0];
+                    *last = (still == 0) ? 0 : then[still - 1];
+                    *moving = (still == num) ? 0 : then[still];
+                }
+            }
+            line += num;
+        }
+    }
+    return;
+}
+
 void Extra_SetFields(int state)
 {
     FieldsHead *fields = extra_fields[state];
@@ -1040,7 +1105,7 @@ void Extra_SetFields(int state)
     for (int i = 0; i < fields->num; i++)
     {
         FieldsBytes *this = &these[i];
-        if ((this->sub == 5) || (this->sub == 7))
+        if ((this->sub == 5) || (this->sub == 7) || (this->sub == 9))
             continue;
         if ((this->sub == 3) || (this->sub == 6))
         {
@@ -1408,6 +1473,7 @@ void Extra_LoadOver()
     Extra_SetFields(1);
     if (Extra_HasItems(1) == 0)
         Extra_MakeItems((u8 *)extra_own + extra_own->items, extra_own->item_num);
+    Fields_SetFloors(extra_fields[1]);
     return;
 }
 
@@ -1441,6 +1507,7 @@ void Extra_Reset()
     }
     if (Extra_HasItems(0) == 0)
         Extra_MakeItems(extra + ((ExtraHead *)extra)->items, ((ExtraHead *)extra)->item_num);
+    Fields_SetFloors(extra_fields[0]);
     return;
 }
 
