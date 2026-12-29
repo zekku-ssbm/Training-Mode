@@ -43,6 +43,7 @@ typedef struct ExtraMove
 #define EXTRA_OFFSCREEN 8   // the game was played with Slippi's rule for damage off the screen: past the stage's camera bounds
 #define EXTRA_WHISPY 16     // ...and its rule for the side Whispy blows to: a dying fighter is on neither
 #define EXTRA_SCREENFALL 32 // ...and its rule for one who falls against the screen: he stays where he died
+#define EXTRA_UCF84 64      // the game was played with UCF 0.84: more chances for SDI and shield drops than 0.8 has
 #define EXTRA_NOCARDINALS 4 // the game was played without the fix that makes a stick at an axis' end 1.0
 typedef struct ExtraItem
 {
@@ -1128,15 +1129,21 @@ void Extra_SetPorts()
 
 // The first proc of a frame, right after the timer's
 // The fighters of a recording with Slippi's own rules (Offscreen Damage.asm, Whispy Side.asm and Screen Fall *.asm read it): 0x58, and which
+#define UCF84_ON 0x2430 // UCF84_On (Header.s)
 void Extra_Mark()
 {
-    int parts = ((extra != 0) && (rec_state->is_exist != 0)) ? Extra_GetTrack()->parts : 0;
+    int mark_rec = (extra != 0) && (rec_state->is_exist != 0);
+    int parts = mark_rec ? Extra_GetTrack()->parts : 0;
     int mark = ((parts & EXTRA_OFFSCREEN) ? 1 : 0) | ((parts & EXTRA_WHISPY) ? 2 : 0) | ((parts & EXTRA_SCREENFALL) ? 4 : 0);
     for (int i = 0; i < 2; i++)
     {
+        // (the controller fix a recording is played with is its own game's; the player's hands have what they always have)
+        int is_played = (mark_rec == 0) ? 0 : (i == 0) ? ((LabOptions_Record[OPTREC_HMNMODE].option_val == 2) || Extra_IsLead(extra_frame)) : (LabOptions_Record[OPTREC_CPUMODE].option_val == RECMODE_PLAY);
         for (int j = 0; j < 2; j++)
         {
             GOBJ *fighter = Fighter_GetSubcharGObj(i, j);
+            if (fighter != 0)
+                *(u8 *)((int)fighter->userdata + UCF84_ON) = is_played ? ((parts & EXTRA_UCF84) ? 1 : 2) : 0;
             if (fighter != 0)
                 *(u8 *)((int)fighter->userdata + 0x23F3) = (mark != 0) ? (0x58 | mark) : 0; // MEX_align (Header.s)
         }
