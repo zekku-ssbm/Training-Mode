@@ -483,7 +483,11 @@ void Fields_SetParts(u8 *file, FieldsItem *this, GOBJ *item)
     int at = (this->kind == 102) ? 8 : (this->kind == 113) ? 4 : 0;
     u8 *part = *(u8 **)((int)item->userdata + 0xDD4 + at);
     FieldsBytes *these = file + this->bytes.chains;
-    for (int i = 0; (i < this->bytes.chain_num) && (part != 0); i++)
+    int first = 0;
+    // (a hookshot's or a grapple's numbers in its file, which its maker has just worked out for the action he is in now)
+    if (these[0].ply == 0xFF)
+        Fields_Put(file, &these[first++], *(u8 **)(*(int *)((int)item->userdata + 0xC4) + 4), item);
+    for (int i = first; (i < this->bytes.chain_num) && (part != 0); i++)
     {
         Fields_Put(file, &these[i], part, item);
         part = *(u8 **)(part + 4);
@@ -600,7 +604,13 @@ void Fields_MakeItems(FieldsHead *fields)
                 vars[2] = Illusion_MakeGhost(item);
         }
         if (this->kind == 99)
+        {
+            // (which begins its animation again)
+            float script = *(float *)((int)item_data + 0x528), frame = *(float *)((int)item_data + 0x5CC);
             Turnip_SetFace(item, 0, *(int *)((int)item_data + 0xDD8));
+            *(float *)((int)item_data + 0x528) = script;
+            *(float *)((int)item_data + 0x5CC) = frame;
+        }
     }
     return;
 }
