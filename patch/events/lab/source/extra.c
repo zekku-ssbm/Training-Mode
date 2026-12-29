@@ -683,9 +683,9 @@ void Extra_SetFields(int state)
         FieldsBytes *this = &these[i];
         if (this->sub == 5)
             continue;
-        if (this->sub == 3)
+        if ((this->sub == 3) || (this->sub == 6))
         {
-            Fields_Put(fields, this, stc_game_camera, 0);
+            Fields_Put(fields, this, (this->sub == 3) ? stc_game_camera : (u8 *)0x804D6480, 0); // (6: the next attack's number)
             continue;
         }
         if (this->sub == 4)
