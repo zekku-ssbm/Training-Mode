@@ -200,7 +200,7 @@ A block, 20 bytes, bytes of one structure of the game:
 | At | Type | |
 |---|---|---|
 | 0x00 | u8 | whose: 0 the player's, 1 the opponent's |
-| 0x01 | u8 | what: 0 the fighter, 1 Nana, 2 his stale moves, 3 the camera, 4 the camera's view of him (whose + 0x10: of Nana), 5 the ends of his C-stick, 6 the number the game gives the next action, 7 whose special his Kirby has (4 none; before the items) |
+| 0x01 | u8 | what: 0 the fighter, 1 Nana, 2 his stale moves, 3 the camera, 4 the camera's view of him (whose + 0x10: of Nana), 5 the ends of his C-stick, 6 the numbers the game gives the next action (0x804D6480) and the next items (0x804D6D08, 16 bytes), 7 whose special his Kirby has (4 none; before the items) |
 | 0x02 | u16 | spans |
 | 0x04 | u16 | where they are: u16 place in the structure, u16 bytes |
 | 0x06 | u16 | where their bytes are, one after another, compressed |
@@ -215,7 +215,7 @@ The C-stick's ends are frames, not bytes: whose + 0x10 times which end (0 right,
 
 A pointer, 8 bytes: u16 place, u8 kind, u8 index, u32 value. Kinds: 0 the value itself; 1 a fighter's object and 2 his data, index 0 or 1, + 16 for Nana; 3 the joint of the bone index; 4 the structure's own address + value; 5 an item's object and 6 its data; 7 the joint of bone value of the fighter index; 8 the number of the player index, in value bytes (1 or 4).
 
-A pose is for a fighter between two animations: float frame, float speed, float length of the change, float frame and float speed of the second animation, s16 its number or -1, u16 joints; then each joint, 44 bytes: u8 bone, u8 1 where its turn is a quaternion, u16 0, float[4] turn, float[3] place, float[3] size.
+A pose is for a fighter between two animations: float frame, float speed, float length of the change, float frame and float speed of the second animation, s16 its number, -1 for none, -2 where only the joints go along, or -3 where the action has no animation at all, u16 joints; then each joint, 44 bytes: u8 bone, u8 1 where its turn is a quaternion, u16 0, float[4] turn, float[3] place, float[3] size.
 
 A set of bones, 16 bytes: u8 which, u8 bones, u16 where they are, float[3]. Each bone, 156 bytes: float[4] turn, then Melee's record of it from 0x04 on.
 

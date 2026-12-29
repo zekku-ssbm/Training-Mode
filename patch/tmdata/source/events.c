@@ -1323,7 +1323,9 @@ typedef struct ItemsKept
     Savestate *of;
     ItemKept *first;
     FighterKept *fighters[4];
+    u32 numbers[4];
 } ItemsKept;
+static u32 *stc_item_numbers = 0x804D6D08; // what the next item gets: its own number, its burst's, its attack's
 static ItemsKept items_kept[4];
 static EventDesc *static_eventInfo;
 static MenuData *static_menuData;
@@ -1812,6 +1814,7 @@ void Items_Save(Savestate *savestate)
     if (kept == 0)
         return;
     kept->of = savestate;
+    memcpy(kept->numbers, stc_item_numbers, sizeof(kept->numbers));
     int fighter_num = 0;
     for (GOBJ *fighter = (*stc_gobj_list)->fighter; (fighter != 0) && (fighter_num < 4); fighter = fighter->next)
     {
@@ -1933,6 +1936,8 @@ void Items_Load(Savestate *savestate)
         jobj->trans = item_data->pos;
         JOBJ_SetMtxDirtySub(jobj);
     }
+    // (the numbers of the next items: a burst of flames has one, and must not get one that is in the air)
+    memcpy(stc_item_numbers, kept->numbers, sizeof(kept->numbers));
     // the fighters' own variables point at them too
     for (GOBJ *fighter = (*stc_gobj_list)->fighter; fighter != 0; fighter = fighter->next)
     {

@@ -397,9 +397,13 @@ void Fields_SetPose(GOBJ *fighter, FieldsPose *pose)
         Fighter_BeginAnim(fighter, pose->frame, pose->rate, pose->length);
     if (pose->second >= 0)
         Fighter_BeginSecond(fighter_data, pose->second, pose->second_frame, pose->second_rate);
-    // (-2: only his bones, turned by his move besides its animation)
+    // (-2: only his bones, turned by his move besides its animation. -3: an action without one, such as a shield held up:
+    // what is left of another one's would go on, and the next without its own would wait for it to end)
+    static void (*JOBJ_RemoveAnims)(JOBJ *jobj, int of) = 0x8036F550;
     if (pose->length != 0)
         Fighter_PlayAnim(fighter);
+    else if (pose->second == -3)
+        JOBJ_RemoveAnims(fighter->hsd_object, 1); // (the joints', not the textures')
     else if (pose->second != -2)
         JOBJ_AnimAll(*(JOBJ **)((int)fighter_data + 0x8AC));
     for (int i = 0; i < pose->num; i++)
