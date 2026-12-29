@@ -187,7 +187,7 @@ typedef struct FieldsStage
 {
     FieldsBytes bytes; // of its Ground
     u16 id;
-    s16 anim; // -1 as it is
+    s16 anim; // -1 as it is; -2 and below: the part 0, 1, ... of its model, and those behind it, are on `frame`
     float frame;
 } FieldsStage;
 static u8 fields_is_live; // the stage's own objects run
@@ -791,6 +791,9 @@ void Fields_SetPlatform(FieldsHead *fields, FieldsStage *this)
         plat->timer = then.timer;
         plat->height = then.height;
         plat->target = then.target;
+        // (its water)
+        JOBJ_ReqAnimAll(jobj, this->anim);
+        JOBJ_AnimAll(jobj);
     }
     return;
 }
@@ -857,6 +860,12 @@ void Fields_SetStage(FieldsHead *fields)
         GOBJ *gobj = Stage_GetMapGObj(this->id);
         if (gobj == 0)
             continue;
+        if (this->anim <= -2)
+        {
+            if ((i == 0) || (these[i - 1].id != this->id) || (these[i - 1].anim > -2))
+                Fields_SetMoving(gobj, this, fields->stage_num - i);
+            continue;
+        }
         JOBJ *jobj = gobj->hsd_object;
         if (jobj->child != 0)
             jobj = jobj->child;
@@ -868,6 +877,31 @@ void Fields_SetStage(FieldsHead *fields)
         }
         Fields_Put(fields, &this->bytes, gobj->userdata, 0);
     }
+    return;
+}
+
+// The parts of a stage's model go on where they were: a part of Final Destination's draws a random number each time around
+void Fields_SetMoving(GOBJ *gobj, FieldsStage *these, int num)
+{
+    JOBJ *root = gobj->hsd_object, *jobj = root;
+    for (int n = 0; (jobj != 0) && (n < 200); n++)
+    {
+        FieldsStage *mine = 0;
+        for (int i = 0; i < num; i++)
+            if ((these[i].id == these[0].id) && (these[i].anim <= -2) && ((-2 - these[i].anim) <= n))
+                mine = &these[i];
+        if (mine != 0)
+            JOBJ_ReqAnim(jobj, mine->frame);
+        if (jobj->child != 0)
+        {
+            jobj = jobj->child;
+            continue;
+        }
+        while ((jobj != 0) && (jobj != root) && (jobj->sibling == 0))
+            jobj = jobj->parent;
+        jobj = ((jobj == 0) || (jobj == root)) ? 0 : jobj->sibling;
+    }
+    JOBJ_AnimAll(root);
     return;
 }
 
