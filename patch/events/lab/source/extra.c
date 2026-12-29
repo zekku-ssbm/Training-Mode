@@ -409,12 +409,13 @@ void Fields_SetPose(GOBJ *fighter, FieldsPose *pose)
     for (int i = 0; i < pose->num; i++)
     {
         JOBJ *jobj = fighter_data->bones[joints[i].bone].joint;
+        if (joints[i].flags & 4)
+            jobj = *(JOBJ **)((int)&fighter_data->bones[joints[i].bone] + 4);
+        if (jobj == 0)
+            continue;
         if (joints[i].flags & 2)
         {
-            if (joints[i].flags & 4)
-                jobj = *(JOBJ **)((int)&fighter_data->bones[joints[i].bone] + 4);
-            if (jobj != 0)
-                memcpy(&jobj->scale, joints[i].scale, sizeof(joints[i].scale));
+            memcpy(&jobj->scale, joints[i].scale, sizeof(joints[i].scale));
             continue;
         }
         if (joints[i].flags & 1)
@@ -618,7 +619,7 @@ void Fields_MakeItems(FieldsHead *fields)
         for (int j = 0; j < 4; j++)
             kept[j] = *(int *)((int)item_data + gamewatch_kept[j]);
         Fields_Put(fields, &this->bytes, item_data, item);
-        for (int j = 0; (this->kind >= 114) && (this->kind <= 124) && (j < 4); j++)
+        for (int j = 0; (this->kind >= 114) && (this->kind <= 124) && (this->kind != 123) && (j < 4); j++)
             *(int *)((int)item_data + gamewatch_kept[j]) = kept[j];
         *counted_kind = kind;
         *flags = (*flags & ~0x20000) | is_counted;
@@ -837,6 +838,10 @@ void Extra_SetFields(int state)
         Fields_Put(fields, this, (this->sub == 2) ? Fighter_GetStaleMoveTable(this->ply) : fighter->userdata, 0);
         if ((this->sub < 2) && Fighter_PlayScript(fighter->userdata))
             Fields_Put(fields, this, fighter->userdata, 0); // (what the script did on its way)
+        // (his model goes at the speed his numbers say: Nana in the middle of a run's turn stands still in it)
+        static void (*Fighter_SetAnimRate)(GOBJ *fighter, float rate) = 0x8006F0FC;
+        if ((this->sub < 2) && (this->pose != 0) && (((FieldsPose *)((u8 *)fields + this->pose))->second == -2))
+            Fighter_SetAnimRate(fighter, *(float *)((int)fighter->userdata + 0x89C));
         // Nana taunts when her player's KOs are not as many as she remembers: here they are this match's, not her game's
         if (this->sub == 1)
             *(int *)((int)fighter->userdata + 0x1B14) = Match_GetKOs(fighter);
