@@ -721,23 +721,24 @@ void Extra_SetFields(int state)
     FieldsHead *fields = extra_fields[state];
     if (fields == 0)
         return;
-    if (fields->item_num != 0xFFFF)
-        Fields_MakeItems(fields);
     FieldsBytes *these = (u8 *)fields + sizeof(FieldsHead);
     for (int i = 0; i < fields->num; i++)
     {
+        // (before the items: his copy's own come with it)
+        GOBJ *kirby = (these[i].sub == 7) ? Fighter_GetSubcharGObj(these[i].ply, 0) : 0;
+        if (kirby == 0)
+            continue;
+        int kind = 0;
+        Fields_Put(fields, &these[i], (u8 *)&kind, 0);
+        Kirby_SetCopy(kirby, kind);
+    }
+    if (fields->item_num != 0xFFFF)
+        Fields_MakeItems(fields);
+    for (int i = 0; i < fields->num; i++)
+    {
         FieldsBytes *this = &these[i];
-        if (this->sub == 5)
+        if ((this->sub == 5) || (this->sub == 7))
             continue;
-        if (this->sub == 7)
-        {
-            GOBJ *kirby = Fighter_GetSubcharGObj(this->ply, 0);
-            int kind = 0;
-            Fields_Put(fields, this, (u8 *)&kind, 0);
-            if (kirby != 0)
-                Kirby_SetCopy(kirby, kind);
-            continue;
-        }
         if ((this->sub == 3) || (this->sub == 6))
         {
             Fields_Put(fields, this, (this->sub == 3) ? stc_game_camera : (u8 *)0x804D6480, 0); // (6: the next attack's number)
