@@ -150,7 +150,8 @@ typedef struct FieldsPose
 typedef struct FieldsJoint
 {
     u8 bone;
-    u8 flags; // 1 its turn is a quaternion; 2 only its size, 4 in the skeleton Melee mixes his own with between two actions
+    u8 flags; // 1 its turn is a quaternion; 2 only its size, 4 in the skeleton Melee mixes his own with between two actions; 8 an
+              // item's part that is not to be seen, nothing else of it counts
     u16 x2;
     float rot[4];
     float trans[3];
@@ -557,6 +558,24 @@ void Fields_SetParts(u8 *file, FieldsItem *this, GOBJ *item)
     return;
 }
 
+// The part n of a model, counted as Melee counts an item's
+JOBJ *Fields_GetPart(JOBJ *root, int n)
+{
+    JOBJ *jobj = root;
+    while ((jobj != 0) && (n-- > 0))
+    {
+        if (jobj->child != 0)
+        {
+            jobj = jobj->child;
+            continue;
+        }
+        while ((jobj != 0) && (jobj != root) && (jobj->sibling == 0))
+            jobj = jobj->parent;
+        jobj = ((jobj == 0) || (jobj == root)) ? 0 : jobj->sibling;
+    }
+    return jobj;
+}
+
 void Fields_MakeItems(FieldsHead *fields)
 {
     for (GOBJ *this = (*stc_gobj_list)->item, *next; this != 0; this = next)
@@ -652,6 +671,17 @@ void Fields_MakeItems(FieldsHead *fields)
         {
             Fields_SetParts(fields, this, item);
             continue;
+        }
+        if (this->bytes.pose != 0)
+        {
+            FieldsPose *pose = (u8 *)fields + this->bytes.pose;
+            FieldsJoint *joints = &pose[1];
+            for (int j = 0; j < pose->num; j++)
+            {
+                JOBJ *part = Fields_GetPart(jobj, joints[j].bone);
+                if ((part != 0) && (joints[j].flags & 8))
+                    JOBJ_SetFlags(part, JOBJ_HIDDEN);
+            }
         }
         // (its animation goes at its own speed: a sword's swing, the flight of a Shy Guy that was hit)
         static void (*JObj_SetRate)(JOBJ *jobj, float rate) = 0x8000BA0C;
