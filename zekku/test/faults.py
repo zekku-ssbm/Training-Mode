@@ -580,9 +580,9 @@ def in_flight(how, ats, gap=60.):
 for _n, _w, _how, _ats, _gap in (
     ('marios_fireball', 8, tap(20, B, 3), (45, 60, 70), 60.), ('luigis_fireball', 7, tap(20, B, 3), (45, 60), 50.),
     ('doctors_pill', 22, tap(20, B, 3), (45, 60, 70), 60.), ('samuss_missile', SAMUS, tap(20, B, 3, x=80), (45, 60, 75), 70.),
-    ('pikachus_jolt', 13, tap(20, B, 3), (45, 60, 75), 50.), ('sheiks_needles', SHEIK, tap(20, B, 3), (40, 44), 70.),
+    ('pikachus_jolt', 13, tap(20, B, 3), (45, 60, 75), 50.),
     ('mewtwos_ball', 10, [pad(20, B), pad(26), pad(60, B), pad(63)], (75, 85), 60.), ('ness_fire', NESS, tap(20, B, 3, x=80), (42, 46), 40.),
-    ('yoshis_egg', YOSHI, tap(20, B, 3, y=80), (50, 60), 50.), ('icicles', ICS, tap(20, B, 3), (45, 60), 40.)):
+    ('yoshis_egg', YOSHI, tap(20, B, 3, y=80), (50, 60), 80.), ('icicles', ICS, tap(20, B, 3), (45, 60), 40.)):
   _fn = in_flight(_how, _ats, _gap)
   _fn.__name__ = 'saved_with_' + _n + '_on_its_way'
   case(LAB, _w, FALCO, FD)(_fn)

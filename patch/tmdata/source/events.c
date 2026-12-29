@@ -1303,6 +1303,7 @@ typedef struct ItemKept
     Vec4 rot;
     Vec3 scale;
     float frame;
+    JOBJ *follows; // the fighter's joint it is on
     GOBJ *made;
     u8 bytes[ITEM_SIZE];
 } ItemKept;
@@ -1744,6 +1745,7 @@ void OnStartMelee()
 static u16 item_own[][2] = {{0x0, 0x10}, {0xD4, 0x374}, {0x3B0, 0x3B4}, {0x47C, 0x4A8}, {0x514, 0x518}, {0x520, 0x524}, {0x548, 0x5CC}, {0xB54, 0xBCC}};
 static void (*JObj_SetRate)(JOBJ *jobj, float rate) = 0x8000BA0C;
 static float (*JObj_GetFrame)(JOBJ *jobj) = 0x8000BDB4;
+static void (*JOBJ_FollowJoint)(JOBJ *jobj, JOBJ *to) = 0x8000C2F8;
 
 // the joints of an item's model, in the game's order
 void Items_GetJoints(JOBJ *root, JOBJ **joints)
@@ -1842,6 +1844,10 @@ void Items_Save(Savestate *savestate)
         this->rot = jobj->rot;
         this->scale = jobj->scale;
         this->frame = JObj_GetFrame(jobj);
+        this->follows = 0;
+        for (int *link = *(int **)((int)jobj + 0x80); link != 0; link = (int *)link[0])
+            if ((link[1] & 0x70000000) == 0x10000000)
+                this->follows = (JOBJ *)link[2];
         memcpy(this->bytes, item_data, ITEM_SIZE);
         *last = this;
         last = &this->next;
@@ -1849,10 +1855,12 @@ void Items_Save(Savestate *savestate)
     }
     return;
 }
-// a word of memory that pointed at one of them, or at a joint of `at`: at the new one
-u32 Items_Now(ItemKept *first, u32 word, ItemKept *at, JOBJ **joints)
+// a word of memory that pointed at one of them, or at a joint of `at`: at the new one. now: the word there now, kept where
+// the old one points at something made for the match that is neither a fighter nor one of these: it may be gone
+#define HEAP_START 0x804F0000 // (behind the game's own code and data)
+u32 Items_Now(ItemKept *first, u32 word, u32 now, ItemKept *at, JOBJ **joints)
 {
-    if ((word < 0x80000000) || (word >= 0x81800000))
+    if ((word < HEAP_START) || (word >= 0x81800000))
         return word;
     for (ItemKept *this = first; this != 0; this = this->next)
     {
@@ -1864,7 +1872,10 @@ u32 Items_Now(ItemKept *first, u32 word, ItemKept *at, JOBJ **joints)
     for (int i = 0; (at != 0) && (i < ITEM_JOINTS); i++)
         if ((at->joints[i] != 0) && (word == (u32)at->joints[i]))
             return (u32)joints[i];
-    return word;
+    for (GOBJ *fighter = (*stc_gobj_list)->fighter; fighter != 0; fighter = fighter->next)
+        if ((word == (u32)fighter) || (word == (u32)fighter->userdata))
+            return word;
+    return now;
 }
 void Items_Load(Savestate *savestate)
 {
@@ -1902,6 +1913,8 @@ void Items_Load(Savestate *savestate)
         Items_GetJoints(jobj, joints);
         u32 *flags = (int)item_data + 0xDC8;
         u32 is_counted = *flags & 0x20000;
+        if (this->follows != 0)
+            JOBJ_FollowJoint(jobj, this->follows);
         JOBJ_ReqAnimAll(jobj, this->frame);
         JOBJ_AnimAll(jobj);
         for (int i = 0, own = 0; i < ITEM_SIZE; i += 4)
@@ -1910,7 +1923,8 @@ void Items_Load(Savestate *savestate)
                 own++;
             if ((own < (sizeof(item_own) / sizeof(item_own[0]))) && (i >= item_own[own][0]))
                 continue;
-            *(u32 *)((int)item_data + i) = Items_Now(kept->first, *(u32 *)(this->bytes + i), this, joints);
+            u32 *to = (int)item_data + i;
+            *to = Items_Now(kept->first, *(u32 *)(this->bytes + i), *to, this, joints);
         }
         *flags = (*flags & ~0x20000) | is_counted;
         JObj_SetRate(jobj, *(float *)((int)item_data + 0x5D0));
@@ -1927,7 +1941,7 @@ void Items_Load(Savestate *savestate)
         int sizes[2] = {sizeof(fighter_data->fighter_var), sizeof(fighter_data->state_var)};
         for (int i = 0; i < 2; i++)
             for (int j = 0; j < (sizes[i] / 4); j++)
-                vars[i][j] = Items_Now(kept->first, vars[i][j], 0, 0);
+                vars[i][j] = Items_Now(kept->first, vars[i][j], vars[i][j], 0, 0);
     }
     // (loaded once more, a pointer in the state is still to what they were then)
     return;
