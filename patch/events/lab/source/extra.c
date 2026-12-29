@@ -179,7 +179,7 @@ typedef struct FieldsPtr
     u16 at;
     u8 kind;  // 0 value itself; 1 a fighter's GOBJ, 2 its FighterData, by index: ply, 16 for Nana; 3 the bone index; 4 in the
               // FighterData itself, value bytes from its start; 5 an item's GOBJ, 6 its ItemData, by index; 7 a bone of another;
-              // 8 which player; 9 a word of a script of colors
+              // 8 which player; 9 a word of a script of colors, 10 of what it calls
     u8 index;
     u32 value;
 } FieldsPtr;
@@ -363,12 +363,15 @@ void Fields_Put(u8 *file, FieldsBytes *these, u8 *to, GOBJ *item)
             GOBJ *other = Fighter_GetSubcharGObj(ptr->index & 0xF, ptr->index >> 4);
             value = (other == 0) ? 0 : ((FighterData *)other->userdata)->bones[value].joint;
         }
-        else if (ptr->kind == 9)
+        else if ((ptr->kind == 9) || (ptr->kind == 10))
         {
-            // (a word of a script of colors, value which script and which word of it: of the fighters', their second table's,
+            // (a word of a script of colors, value which script and which word of it; 10, so many words into what that word calls: of the fighters', their second table's,
             // the items' or Battlefield's fades)
             static u32 *const tables[] = {0x804D653C, 0x804D6538, 0x804D6D04, 0x804D6ACC};
-            value = *(u32 *)(*tables[ptr->index] + ((value >> 16) * ((ptr->index == 3) ? 4 : 8))) + ((value & 0xFFFF) * 4);
+            int table = (ptr->kind == 9) ? ptr->index : (value >> 24);
+            value = *(u32 *)(*tables[table] + (((value >> 16) & 0xFF) * ((table == 3) ? 4 : 8))) + ((value & 0xFFFF) * 4);
+            if (ptr->kind == 10)
+                value = *(u32 *)value + (ptr->index * 4);
         }
         else if ((ptr->kind == 5) || (ptr->kind == 6))
         {
