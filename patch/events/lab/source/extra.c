@@ -150,7 +150,7 @@ typedef struct FieldsPose
 typedef struct FieldsJoint
 {
     u8 bone;
-    u8 is_quaternion;
+    u8 flags; // 1 its turn is a quaternion; 2 only its size, 4 in the skeleton Melee mixes his own with between two actions
     u16 x2;
     float rot[4];
     float trans[3];
@@ -409,7 +409,15 @@ void Fields_SetPose(GOBJ *fighter, FieldsPose *pose)
     for (int i = 0; i < pose->num; i++)
     {
         JOBJ *jobj = fighter_data->bones[joints[i].bone].joint;
-        if (joints[i].is_quaternion)
+        if (joints[i].flags & 2)
+        {
+            if (joints[i].flags & 4)
+                jobj = *(JOBJ **)((int)&fighter_data->bones[joints[i].bone] + 4);
+            if (jobj != 0)
+                memcpy(&jobj->scale, joints[i].scale, sizeof(joints[i].scale));
+            continue;
+        }
+        if (joints[i].flags & 1)
             jobj->flags |= 1 << 17;
         else
             jobj->flags &= ~(1 << 17);
