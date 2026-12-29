@@ -2409,6 +2409,8 @@ int Savestate_Load(Savestate *savestate)
 
                     // zero pointer to cached animations to force anim load (fixes fall crash)
                     fighter_data->anim_curr_ARAM = 0;
+                    // (and what was read from it: an action without one, Yoshi hit in his shield, played what was left there)
+                    fighter_data->anim_curr_flags_ptr = 0;
                     fighter_data->anim_persist_ARAM = 0;
 
                     // enter backed up state
