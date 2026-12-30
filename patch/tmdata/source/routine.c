@@ -40,12 +40,34 @@ static u8 routine_left; // the pause menu was up on the match's last frame
 static u8 routine_gone; // the match ends for another step
 void Routine_OldEnd();
 void Routine_BarGX(GOBJ *gobj, int pass);
+// All that was drawn is done. A match's memory goes to the next one as it ends, and the graphics may still be at its last
+// frames (its first ones, where a step was left as it opened): the shadows they copy into that memory wiped the next match's
+// fighters when they came late.
+// Melee's own picture first: its callback for "done" stops the game when it is told of any other. Slippi's Dolphin says "done"
+// to the game at once, however far behind its graphics are; it waits for them only where the command processor's fill level
+// is written: 0, as it stands once all is drawn (nothing, on a GameCube)
+#define CP_FILL_HIGH (*(volatile u16 *)0xCC000032)
+static int (*HSD_VIGetDrawDoneWaitingFlag)() = 0x80375E60;
+static void (*VIWaitForRetrace)() = 0x8034F314;
+static void *(*GXSetDrawDoneCallback)(void *callback) = 0x8033CF08;
+void Routine_WaitDrawn()
+{
+    while (HSD_VIGetDrawDoneWaitingFlag() != 0)
+        VIWaitForRetrace();
+    void *callback = GXSetDrawDoneCallback(0);
+    GXSetDrawDone();
+    GXWaitDrawDone();
+    GXSetDrawDoneCallback(callback);
+    CP_FILL_HIGH = 0;
+    return;
+}
 void Routine_Decide(MinorScene *minor)
 {
     (*stc_event_scenes)[1].minor_decide = stc_match_decide;
     if ((routine_left == 0) && (routine_gone == 0))
         Routine_OldEnd();
     Runs_Finish();
+    Routine_WaitDrawn();
     if ((routine_left == 1) || (stc_event_vars.routine.is_on == 0))
         stc_match_decide(minor);
     else
