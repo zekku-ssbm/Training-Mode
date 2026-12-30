@@ -19,7 +19,7 @@ enum LlOption
 };
 static EventOption LlOptions_Main[] = {
     DRILL_OPTION_INT("Land Within", "Most frames from the laser to landing.", 30, 5, "%d Frames"),
-    DRILL_OPTION_INT("Height", "Highest the laser may be above the ground.", 40, 14, "%d"),
+    DRILL_OPTION_INT("Height", "Highest the laser may be above the ground.", 40, 14, "%d Units"),
     DRILL_OPTION("Opponent", "What they do.", LlOptions_Opponent, 0),
     DRILL_OPTIONS_END("Short hop, shoot, fast fall: land right after a low\nlaser.\nD-Pad Left: back to the start.")
 };

@@ -33,7 +33,7 @@ static EventOption EtOptions_Main[] = {
     DRILL_OPTION("Up Throw", "They may use it.", Drill_OnOff, 0),
     DRILL_OPTION("Down Throw", "They may use it.", Drill_OnOff, 0),
     DRILL_OPTION_INT("Your Percent", "As a round starts.", 200, 40, "%d%%"),
-    DRILL_OPTION_INT("DI Needed", "Degrees your DI turns the throw. 18 is the most.", ET_DI_MOST, 9, "%d"),
+    DRILL_OPTION_INT("DI Needed", "Degrees your DI turns the throw. 18 is the most.", ET_DI_MOST, 9, "%d Degrees"),
     DRILL_OPTION("DI", "Which way your DI goes.", EtOptions_DI, 0),
     DRILL_OPTION_INT("Act Within", "Frames to act once you can.", 60, 10, "%d Frames"),
     DRILL_OPTION("Follow-Up", "They come after you and attack.", Drill_OnOff, 0),

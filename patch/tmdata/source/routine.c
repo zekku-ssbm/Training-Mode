@@ -1,5 +1,5 @@
 // A routine while a step plays: hold D-Pad Up for the next step, D-Pad Down for the one before. A step never ends
-// by itself. Its name, what to press and that its time is up are said in the tip box. The box (RoutineBox) says to a
+// by itself. Its name, what to press and that its time is up are said on its card (routine_say.c). The box (RoutineBox) says to a
 // program outside where the routine is, and takes its "go to step n". The event itself says when it waits for its
 // player and what it does for a tap (routine->state, Load, Tap); another match goes through the character select,
 // which opens the step by itself (events/lab/source/routine_css.c).
@@ -8,8 +8,6 @@
 
 #define ROUTINE_HOLD 60          // frames held
 #define ROUTINE_TAP 30           // shorter than this is a tap
-#define ROUTINE_TIP (4 * 60)     // frames a step's name is up
-#define ROUTINE_UP (6 * 60)      // frames "Time's Up" is, while you play
 
 // the event mode's scenes, as the Add SSS To Event Match Scene List code leaves them
 static MinorScene **stc_event_scenes = 0x803DB010;
@@ -20,8 +18,6 @@ static int routine_held; // the D-Pad button held
 static u8 routine_hold;  // for how many frames
 static u8 routine_next;  // the step to go to (+ 1) once the card is through with the tries it is writing
 static u8 routine_latch; // held since the step before: nothing until it is let go
-static u8 routine_said;  // the step's name was up
-static u8 routine_over;  // its time is up: 1 to say, 2 said
 static u8 routine_was;   // the state a frame ago
 static u8 routine_first;   // the match's first frame
 static u8 routine_claimed; // a drill's player is known
@@ -39,7 +35,9 @@ static ShieldTry routine_shield; // Attack On Shield's
 static u8 routine_left; // the pause menu was up on the match's last frame
 static u8 routine_gone; // the match ends for another step
 void Routine_OldEnd();
-void Routine_BarGX(GOBJ *gobj, int pass);
+void Card_Start();
+void Card_StepStart();
+void Card_Hide();
 // All that was drawn is done. A match's memory goes to the next one as it ends, and the graphics may still be at its last
 // frames (its first ones, where a step was left as it opened): the shadows they copy into that memory wiped the next match's
 // fighters when they came late.
@@ -315,8 +313,7 @@ void Routine_StepStart(Routine *routine)
     routine_hold = 0;
     routine_next = 0;
     routine_latch = 1;
-    routine_said = 0;
-    routine_over = 0;
+    Card_StepStart();
     routine_was = ROUTINEBOX_LOADING;
     routine->box.step = routine->step;
     return;
@@ -351,8 +348,7 @@ void Routine_MatchStart()
     if (routine->is_on == 0)
         return;
     routine_claimed = 0;
-    GOBJ *bar = GObj_Create(0, 7, 0);
-    GObj_AddGXLink(bar, Routine_BarGX, MSG_GXLINK, MSG_GXPRI + 3); // (over the name box and its text)
+    Card_Start();
 
     RoutineBox *box = &routine->box;
     if (box->self != box)
@@ -384,7 +380,7 @@ void Routine_Go(Routine *routine, int to)
     // the same fighters on the same stage load in place, but not from under the pause menu
     if ((routine->Load != 0) && (Pause_CheckStatus(1) != 2) && (routine->Load(from, &routine->steps[to]) == 1))
     {
-        Tip_Destroy();
+        Card_Hide();
         Routine_StepStart(routine);
         return;
     }
@@ -402,45 +398,6 @@ void Routine_Go(Routine *routine, int to)
     Match *current = MATCH;
     current->state = 3;
     Match_EndVS();
-
-    return;
-}
-
-void Routine_Say(Routine *routine)
-{
-    RoutineStep *step = &routine->steps[routine->step];
-    char *next = (routine->step + 1 < routine->num) ? routine->steps[routine->step + 1].name : 0;
-    int is_waiting = (routine->state == ROUTINEBOX_WAITING);
-
-    if ((routine_over == 0) && (step->seconds > 0) && (routine->box.frames[routine->step] >= step->seconds * 60))
-    {
-        routine_over = 1;
-        Tip_Destroy();
-    }
-
-    if ((routine_over == 1) || ((routine_over == 2) && is_waiting && (stc_tipmgr.gobj == 0)))
-    {
-        int up = (next != 0) ? Tip_Display(ROUTINE_UP, "Time's Up\nHold D-Up: %s", next)
-                             : Tip_Display(ROUTINE_UP, "Routine Done");
-        if (up == 1)
-            routine_over = 2;
-    }
-    else if ((routine_over == 0) && (routine_said == 0) && (routine->state != ROUTINEBOX_LOADING))
-    {
-        int up;
-        if (routine->state != ROUTINEBOX_WAITING)
-            up = (next != 0) ? Tip_Display(ROUTINE_TIP, "%s\nNext: %s", step->name, next) : Tip_Display(ROUTINE_TIP, "%s", step->name);
-        else if (routine->has_line)
-            up = Tip_Display(ROUTINE_TIP, "%s\nMove to start\nD-Down: Watch your game\nD-Up: Watch Phillip", step->name);
-        else
-            up = Tip_Display(ROUTINE_TIP, "%s\nMove to start\nD-Down: Watch your game", step->name);
-        if (up == 1)
-            routine_said = 1;
-    }
-
-    // it stays for as long as the step waits, and goes soon after the first move
-    if (is_waiting && (stc_tipmgr.gobj != 0) && (stc_tipmgr.state == 1) && (stc_tipmgr.lifetime < 60))
-        stc_tipmgr.lifetime = 60;
 
     return;
 }
@@ -689,43 +646,7 @@ void Routine_OldEnd()
     return;
 }
 
-// Two bars at the foot of the name box: how long D-Pad Up or Down is held, and how much of the lead is left. (Lines as
-// wide as a bar: what the display code draws)
-#define ROUTINE_BAR_LEFT -22.0
-#define ROUTINE_BAR_WIDTH 18.2
-#define ROUTINE_BAR_Y 11.7
-#define ROUTINE_BAR_FROM 10 // frames held before it shows
-void Routine_BarLine(float from, float to, int color)
-{
-    PRIM *gx = PRIM_NEW(2, 0x00381306, 0x00001455); // (a line of width 0x38, drawn over what is there by its alpha)
-    PRIM_DRAW(gx, ROUTINE_BAR_LEFT + (ROUTINE_BAR_WIDTH * from), ROUTINE_BAR_Y, 0, color);
-    PRIM_DRAW(gx, ROUTINE_BAR_LEFT + (ROUTINE_BAR_WIDTH * to), ROUTINE_BAR_Y, 0, color);
-    PRIM_CLOSE();
-    return;
-}
-void Routine_BarGX(GOBJ *gobj, int pass)
-{
-    Routine *routine = &stc_event_vars.routine;
-    float part;
-    int color;
-    if ((pass != 2) || (routine->is_on == 0))
-        return;
-    if ((routine_next != 0) || ((routine_held != 0) && (routine_hold >= ROUTINE_BAR_FROM)))
-    {
-        part = (routine_next != 0) ? 1 : ((float)routine_hold / ROUTINE_HOLD);
-        color = 0xffd020ff;
-    }
-    else if ((routine->lead > 0) && (routine->lead_all > 0))
-    {
-        part = (float)routine->lead / routine->lead_all;
-        color = 0xffffffff;
-    }
-    else
-        return;
-    Routine_BarLine(0, part, color);
-    Routine_BarLine(part, 1, 0x101018ff);
-    return;
-}
+#include "routine_say.c"
 
 // Whoever presses first plays a drill, on any port (a recording's step has its own: events/lab/source/routine.c)
 void Routine_FindPlayer(Routine *routine)
@@ -800,15 +721,11 @@ void Routine_Update()
         return;
     }
 
-    // the tip box moves on while the step waits frozen for its player
-    HSD_Update *update = HSD_UPDATE;
-    if (update->pause_develop == 1)
-        Tip_Think(0);
-
     // not with the pause menu up
     if (is_menu)
     {
         routine_hold = 0;
+        Card_Hide();
         return;
     }
 
@@ -837,7 +754,10 @@ void Routine_Update()
     // a tap before you move: the event's
     if ((held == 0) && (routine_held != 0) && (routine_hold < ROUTINE_TAP) && (routine->state == ROUTINEBOX_WAITING) &&
         (routine->Tap != 0))
+    {
+        routine_watched = routine_held;
         routine->Tap(routine_held);
+    }
 
     if (held != routine_held)
         routine_hold = 0;

@@ -14,7 +14,7 @@ enum FcOption
     FCOPT_OPPONENT,
 };
 static EventOption FcOptions_Main[] = {
-    DRILL_OPTION_INT("Height", "Highest she may be as the attack starts.", 40, 8, "%d"),
+    DRILL_OPTION_INT("Height", "Highest she may be as the attack starts.", 40, 8, "%d Units"),
     DRILL_OPTION("Opponent", "What they do.", FcOptions_Opponent, 0),
     DRILL_OPTIONS_END("Hold down and jump to float low. Attack, let go of\njump and land.\nD-Pad Left: back to the start.")
 };
