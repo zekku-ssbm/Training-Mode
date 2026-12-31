@@ -1496,6 +1496,7 @@ void Extra_LoadOver()
 }
 
 // The save state was loaded: the stage as it was on its frame
+static int extra_is_kept;
 void Extra_Reset()
 {
     extra_frame = 0;
@@ -1504,8 +1505,11 @@ void Extra_Reset()
     Extra_SetAttackCount();
     if (extra == 0)
         return;
-    Extra_SetTurned(((ExtraHead *)extra)->flags);
-    Extra_SetFields(0);
+    if (extra_is_kept == 0)
+    {
+        Extra_SetTurned(((ExtraHead *)extra)->flags);
+        Extra_SetFields(0);
+    }
     ExtraTrack *track = Extra_GetTrack();
     if (track->parts & EXTRA_RANDALL)
         Extra_SetRandall(((ExtraHead *)extra)->frame);
@@ -1583,6 +1587,25 @@ void Extra_Mark()
     return;
 }
 
+// The state is put on a frame after its load, and the load's own frame was played: did somebody begin another action in it?
+int Extra_HasActed()
+{
+    for (int i = 0; i < 2; i++)
+    {
+        for (int j = 0; j < 2; j++)
+        {
+            FtStateData *saved = &rec_state->ft_state[i].data[j];
+            GOBJ *fighter = Fighter_GetSubcharGObj(i, j);
+            if ((saved->is_exist == 0) || (fighter == 0))
+                continue;
+            FighterData *data = fighter->userdata;
+            if ((data->state != saved->state) || (data->stateBlend != 0))
+                return 1;
+        }
+    }
+    return 0;
+}
+
 void Extra_Think(GOBJ *gobj)
 {
     Extra_SetPorts();
@@ -1599,7 +1622,20 @@ void Extra_Think(GOBJ *gobj)
     if (frame < 1)
         return;
     if (frame <= extra_frame)
+    {
+        // (the state's bones on another action, on his way into it: Melee mixes the two and stops at the first turn that is
+        // a quaternion)
+        if ((frame <= 2) && Extra_HasActed())
+        {
+            event_vars->is_load_over = 1;
+            event_vars->Savestate_Load(rec_state);
+            event_vars->is_load_over = 0;
+        }
+        // (further on it is one the player saved on the way: the start's numbers are not his)
+        extra_is_kept = (frame > 2);
         Extra_Reset();
+        extra_is_kept = 0;
+    }
     ExtraTrack *track = Extra_GetTrack();
     if ((track->parts & EXTRA_FOUNTAIN) && (Fields_HasPlatforms(extra_fields[0]) == 0))
     {
